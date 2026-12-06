@@ -16,7 +16,7 @@ import java.net.URL
 
 
 class FiveTVProvider : MainAPI() {
-    override var mainUrl = "https://5tv.rest"
+    override var mainUrl = "https://te19752be.5ivtv.in"
     override var name = "5TV"
     override var lang = "ar"
     override val hasMainPage = true

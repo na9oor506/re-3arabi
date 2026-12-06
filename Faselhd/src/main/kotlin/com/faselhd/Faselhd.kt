@@ -302,7 +302,7 @@ class Settings : BottomSheetDialogFragment() {
 class FASELHD(private val context: Context) : MainAPI() {
     override var name = "FASELHD"
     override val hasQuickSearch = true
-    override var mainUrl = "https://web11118x.faselhdx.life"
+    override var mainUrl = "https://www.faselhd.cc"
     override var lang = "ar"
     override val hasMainPage = true
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime)

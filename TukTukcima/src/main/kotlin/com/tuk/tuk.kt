@@ -22,7 +22,7 @@ import javax.crypto.spec.SecretKeySpec
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 
 class TukTukHd : MainAPI() {
-    override var mainUrl = "https://tuktukhd.com"
+    override var mainUrl = "https://www.tuktukcinemas.com"
     override var name = "TukTukcima"
     override val hasMainPage = true
     override var lang = "ar"

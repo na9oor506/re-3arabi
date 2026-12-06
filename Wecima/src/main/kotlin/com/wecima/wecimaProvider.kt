@@ -14,7 +14,7 @@ import java.net.URL
 import java.net.URLDecoder
 
 class WecimaProvider : MainAPI() {
-    override var mainUrl = "https://wecima.lifestyle"
+    override var mainUrl = "https://wecima.boutique"
     override var name = "We Cima"
     override val hasMainPage = true
     override var lang = "ar"

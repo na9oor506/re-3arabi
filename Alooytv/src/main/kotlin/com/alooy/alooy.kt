@@ -8,7 +8,7 @@ import kotlinx.coroutines.awaitAll
 
 
 class AlooyTvProvider : MainAPI() {
-    override var mainUrl = "https://fitnur.com/alooytv"
+    override var mainUrl = "https://fitnur.net/alooytv"
     override var name = "AlooyTv"
     override val hasMainPage = true
     override var lang = "ar"

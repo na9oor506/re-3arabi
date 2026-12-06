@@ -60,7 +60,7 @@ private data class MirrorItem(val link: String, val driver: String?, val label: 
 
 
 class EgyDead(val context: Context) : MainAPI() {
-    override var mainUrl = "https://egydead.life/"
+    override var mainUrl = "https://tv11.egydead.live/"
     override var name = "ايجي ديد"
     override val hasMainPage = true
     override var lang = "ar"

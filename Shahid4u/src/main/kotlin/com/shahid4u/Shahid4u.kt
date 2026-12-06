@@ -21,7 +21,7 @@ import java.net.URLEncoder
 import java.util.Collections
 
 class Shahid4u : MainAPI() {
-    override var mainUrl = "https://shahheed4u.co/"
+    override var mainUrl = "https://shahied-4u.net"
     override var name = "Shahid4u"
     override val hasMainPage = true
     override var lang = "ar"
