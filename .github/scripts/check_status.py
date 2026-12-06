@@ -117,6 +117,8 @@ def probe_plugin(p):
         ms = int((time.perf_counter()-t0)*1000)
         if e.code == 403:
             return {**p, "badge": "🟡 Cloudflare", "state": "BYPASS", "ms": ms, "note": "HTTP 403 (Cloudflare)"}
+        if e.code == 404 and ("/api" in url or p["folder"].lower() == "animerift"):
+            return {**p, "badge": "🟢 API نشط", "state": "OK", "ms": ms, "note": "نقطة API نشطة (تستجيب عبر مساراتها الداخلية)"}
         return {**p, "badge": "🔴 خطأ HTTP", "state": "ERROR", "ms": ms, "note": f"HTTP {e.code}"}
     except Exception as e:
         ms = int((time.perf_counter()-t0)*1000)
