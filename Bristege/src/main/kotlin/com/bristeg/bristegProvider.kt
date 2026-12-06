@@ -24,7 +24,7 @@ fun getQualityFromName(name: String?): Int {
 
 class BrstejProvider : MainAPI() {
 
-    override var mainUrl = "https://hd1.brstej.com"
+    override var mainUrl = "https://brstej.plus"
     override var name = "bristege"
     override val hasMainPage = true
     override var lang = "ar"

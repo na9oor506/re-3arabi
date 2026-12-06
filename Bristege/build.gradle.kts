@@ -1,14 +1,15 @@
 version = 6
 
 cloudstream {
-    description = "متوقف/مهلة TLS"
+    description = ""
     authors = listOf("Abodabodd")
     language = "ar"
 
-    status = 0
+    status = 1
 
     tvTypes = listOf(
-        "Anime"
+        "TvSeries",
+        "Movie"
     )
 
     iconUrl = "https://amd.brstej.com/22.png"
