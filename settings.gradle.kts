@@ -7,7 +7,8 @@ val disabled = listOf(
     "Rate",
     "cinemana",
     "Cee",
-    "Vodu"
+    "Vodu",
+    "OscarTv"
 )
 
 File(rootDir, ".").eachDir { dir ->
