@@ -9,7 +9,8 @@ cloudstream {
 
     tvTypes = listOf(
         "TvSeries",
-        "Movie"
+        "Movie",
+        "Anime"
     )
 
     iconUrl = "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/Egy/icon.png"

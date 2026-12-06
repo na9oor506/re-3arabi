@@ -38,6 +38,8 @@ def extract_plugins():
                     continue
                 mn = re.search(r'override\s+var\s+name\s*=\s*"([^"]+)"', txt)
                 mu = re.search(r'override\s+var\s+mainUrl\s*=\s*"([^"]+)"', txt)
+                if not mu:
+                    mu = re.search(r'private\s+val\s+defaultUrl\s*=\s*"([^"]+)"', txt)
                 if mn:
                     pname = mn.group(1)
                 if mu:
