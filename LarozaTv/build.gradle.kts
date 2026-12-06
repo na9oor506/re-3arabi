@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     description = ""
@@ -9,7 +9,7 @@ cloudstream {
 
     tvTypes = listOf(
         "Movie",
-        "tvTypes"
+        "TvSeries"
     )
 
     iconUrl = "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/LarozaTv/icon.jpg"

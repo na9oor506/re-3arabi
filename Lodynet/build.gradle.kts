@@ -1,4 +1,4 @@
-version = 3
+version = 4
 
 cloudstream {
     description = ""
@@ -9,7 +9,8 @@ cloudstream {
 
     tvTypes = listOf(
         "Movie",
-        "tvTypes"
+        "TvSeries",
+        "AsianDrama"
     )
 
     iconUrl = "https://lodynet.watch/wp-content/themes/Lodynet2020/Img/Logo.webp"

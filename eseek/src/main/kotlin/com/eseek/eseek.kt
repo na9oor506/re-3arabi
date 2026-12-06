@@ -23,7 +23,7 @@ import kotlin.collections.forEach
 import com.fasterxml.jackson.annotation.JsonProperty // استيراد Jackson لتأمين فك البيانات
 
 class GessehProvider : MainAPI() {
-    override var mainUrl = "https://qeseh.net"
+    override var mainUrl = "https://qesset.net"
     override var name = "عشق 2"
     override val hasMainPage = true
     override var lang = "ar"

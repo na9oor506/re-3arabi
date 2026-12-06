@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 class LarozaTvProvider : MainAPI() {
-    override var mainUrl = "https://laroza1.skin"
+    override var mainUrl = "https://laroza1.online"
     override var name = "LarozaTv"
     override var lang = "ar"
     override val hasMainPage = true

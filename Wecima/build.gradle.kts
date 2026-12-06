@@ -1,4 +1,4 @@
-version = 4
+version = 5
 
 cloudstream {
     description = ""
@@ -9,7 +9,7 @@ cloudstream {
 
     tvTypes = listOf(
         "Movie",
-        "tvTypes"
+        "TvSeries"
     )
 
     iconUrl = "https://wecima.ac/static/img/favicon.png"

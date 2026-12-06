@@ -23,7 +23,7 @@ private fun encodeUri(url: String): String {
 }
 
 class LodyNet : MainAPI() {
-    override var mainUrl = "https://lodynet.watch"
+    override var mainUrl = "https://a3.llodynet.cyou"
     override var name = "LodyNet"
     override val hasMainPage = true
     override var lang = "ar"
