@@ -1,0 +1,977 @@
+[
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/3isk.cs3",
+        "status": 1,
+        "version": 6,
+        "name": "3isk",
+        "internalName": "3isk",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 31368,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://3esk.onl/wp-content/uploads/2021/01/3isk-logo.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-54c2ccb5216105dec240e92b828263c29a42b2a5e6b9487259ea67980f37d9ad"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/5TV.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "5TV",
+        "internalName": "5TV",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 28285,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "AsianDrama"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/5TV/icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-bf71ca8a2a9cd44058410da4633d6129a7f8133464051e694303f4b4f0ab2e78"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Aflaam.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "Aflaam",
+        "internalName": "Aflaam",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 15484,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://aflaam.com/style/assets/images/logo.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-e20404da8384e7f5873f682a1908181751db574df035b607966dfb4acbd849b0"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Aia2tv 2.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "Aia2tv 2",
+        "internalName": "Aia2tv 2",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 25322,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama"
+        ],
+        "iconUrl": "https://media.licdn.com/dms/image/v2/C4D0BAQEhyYSi351HRw/company-logo_200_200/company-logo_200_200/0/1630489719119?e=2147483647&v=beta&t=Br69OJ2AwT5vdJHgl-DTvliEqOmp6VQLYwUWcFqG4u4",
+        "apiVersion": 1,
+        "fileHash": "sha256-ad0a5830db004c19eaa71775c25eba00eeb743564121ff19d677017c8051c499"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Akwam.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "Akwam",
+        "internalName": "Akwam",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 30590,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ2vuGLv4zY3XpoN2jza2unCQ95xFfypfe-h3k3xteMbGxl7taw-ziXyNg&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-50f9777349cb0a40cd1cb60bca18efd1b3d82191f375810d4670ed79ba728843"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Alooytv.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "Alooytv",
+        "internalName": "Alooytv",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 14886,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://fitnur.com/uploads/avatars/c5ae8dadf88bcea9549657ec451a1563.jpg",
+        "apiVersion": 1,
+        "fileHash": "sha256-06dcd137cea53fbbcffb06d121fe96320d0035aff5285e047d34e5fb34305e9b"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Anim3rb.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "Anim3rb",
+        "internalName": "Anim3rb",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 29742,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Anime"
+        ],
+        "iconUrl": "https://images.anime3rb.com/favicon/apple-touch-icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-60549f8a6def2dc2455c6d2aba476104ca676e7c935d09e6f8e41ca6a3d51d67"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Anime-Phoenix.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Anime-Phoenix",
+        "internalName": "Anime-Phoenix",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 47533,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "iconUrl": "https://yt3.googleusercontent.com/mBIIR5cqQC4Y-o7HaxbkJfs305X6tbHLSNPk6MRMCDJsH8xP0SfGhK-CBDpSmH95wSff9z99sg=s900-c-k-c0x00ffffff-no-rj",
+        "apiVersion": 1,
+        "fileHash": "sha256-f843a4229bd79a4c080e1c4c3e5b490ae7773937a843eb9d48a39e3c27160efa"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Anime4up.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "Anime4up",
+        "internalName": "Anime4up",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 192527,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTkVDfHjqUpRyrWJjW8wUHH87BhSO6B9uxI-B80sAy_AQ&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-c50e9b4f44573a864ddbd6dc806944d48c81dfd9397e0c232e3dfa01cccc8f36"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/AnimeBlkomProvider.cs3",
+        "status": 1,
+        "version": 14,
+        "name": "AnimeBlkomProvider",
+        "internalName": "AnimeBlkomProvider",
+        "authors": [
+            "ImZaw"
+        ],
+        "fileSize": 25082,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=animeblkom.net&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-6c69a93e3a5d1600b6503bb94b48b6ebe55a43eee049a6a328a315c53cd122eb"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Animerco.cs3",
+        "status": 1,
+        "version": 8,
+        "name": "Animerco",
+        "internalName": "Animerco",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 116085,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Anime",
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/Abodabodd/Oldarabrepo/refs/heads/main/img/file_0000000042f861f49090744dc097ee2f.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-c7bffbaa956bcf08d851a467e5bfa2cc50a0948222c344b3f7ff397ccd787ca2"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/AnimeRift.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "AnimeRift",
+        "internalName": "AnimeRift",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "⚠️ تنبيه: يُرجى استخدام VPN لتجنب حظر عنوان الـ IP الخاص بك",
+        "fileSize": 37185,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/AnimeRift/icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-fd555172f6000ef3bda950c53768da073a33e302492d372cade2bf29e5383a7c"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Animewitcher.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "Animewitcher",
+        "internalName": "Animewitcher",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 41331,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Anime"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/Abodabodd/Oldarabrepo/refs/heads/main/img/anime_witcher_round_icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-760a015a4bcaba38eb6394c5908798a832ef26f4b28e1472468d5b7bb602b87a"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/ArabSeed.cs3",
+        "status": 1,
+        "version": 8,
+        "name": "ArabSeed",
+        "internalName": "ArabSeed",
+        "authors": [
+            "AbuRepo"
+        ],
+        "description": "عرب سيد - مشاهدة أفلام ومسلسلات",
+        "fileSize": 20487,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://a.asd.homes/favicon.ico",
+        "apiVersion": 1,
+        "fileHash": "sha256-9b7233cbbfad571fdc7e41cfb8a8f12d10f35e7b78bf88551c767dff24bba72c"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Bristege.cs3",
+        "status": 1,
+        "version": 7,
+        "name": "Bristege",
+        "internalName": "Bristege",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 30178,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://amd.brstej.com/22.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-7cea741e44d3dd51e656869739aac1fabd45260a4d28954ad640afd3a7913c6a"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Carateen.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Carateen",
+        "internalName": "Carateen",
+        "authors": [
+            "abodabodd"
+        ],
+        "description": "عد بالزمن للوراء وشاهد كارتون الطفولة ✨",
+        "fileSize": 24316,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "Cartoon",
+            "Live"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/Carateen/icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-7e48be8717125224edf71a6e435e0f00d2d2c3c5ed48c50af06bd39b609c94d8"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/CimaClub.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "CimaClub",
+        "internalName": "CimaClub",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "سيرفرات الموقع بها ضعف احيانا اذا لم يفتح  غالبا المشكلة من الموقع",
+        "fileSize": 17260,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQX1z-0NYyzyEiFs4q7X9c8SSBR6kJtVl7f7A&s",
+        "apiVersion": 1,
+        "fileHash": "sha256-3013a271cc5849b1dbfc8b1bec7eaf8e88c435b7fe2efd198e8fbeb20e9728c2"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Cimalight.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Cimalight",
+        "internalName": "Cimalight",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 159133,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime"
+        ],
+        "iconUrl": "https://yt3.googleusercontent.com/n2PDvQiQVV00JjGsg66dvMZKmyoolvCeu59Xe40pmEvhiMNE1tHqKsoEY1IpfdNNXdlle4It=s900-c-k-c0x00ffffff-no-rj",
+        "apiVersion": 1,
+        "fileHash": "sha256-702532c7e59618ce7aabfd35a3b69b41a79525b57b1b365a08303e2ee9aa0226"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Cimatn.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "Cimatn",
+        "internalName": "Cimatn",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 38429,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Drama"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS-7OxHmLaqTWIj7eJv55zxus1xKVp5ssQPAKYjydt7Lg&s",
+        "apiVersion": 1,
+        "fileHash": "sha256-bba112efc5ace69f1b41d100c1e29509bfd9e6e7c2967b47cf4ce19f36bb6770"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/dima-toon.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "dima-toon",
+        "internalName": "dima-toon",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 19812,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Anime"
+        ],
+        "iconUrl": "https://www.dima-toon.com/wp-content/uploads/2025/10/DimaToonlogo11.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-cc92b98d7eb1eac19ef9c450363ec88fc881ad2deb36aa51a93ae48d3ab45b85"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Egy.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "Egy",
+        "internalName": "Egy",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 53066,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/Egy/icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-9262ae5d932a27c935c4d2d6a576e6f5606cd713364de25eeadb4ac6d8575de3"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/EgyBest.cs3",
+        "status": 1,
+        "version": 9,
+        "name": "EgyBest",
+        "internalName": "EgyBest",
+        "authors": [
+            "AbuRepo"
+        ],
+        "description": "ايجي بست - مشاهدة أفلام ومسلسلات",
+        "fileSize": 17759,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://egybest.la/favicon.ico",
+        "apiVersion": 1,
+        "fileHash": "sha256-571b312efd6a6e1b95250396fdb074169470cc342c895f3161bf277166059e34"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Egydead.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "Egydead",
+        "internalName": "Egydead",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 194385,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AsianDrama"
+        ],
+        "iconUrl": "https://yt3.googleusercontent.com/ytc/AIdro_kgVTM6DJtx3tcS4gkPOOPnwFXKNhsrFyMRigWOlWomuQ=s900-c-k-c0x00ffffff-no-rj",
+        "apiVersion": 1,
+        "fileHash": "sha256-c6dded6de0331f1ec3090d8b3d4eac91517421102e04d2c781d63d4cb0d56a2a"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Elif.cs3",
+        "status": 1,
+        "version": 24,
+        "name": "Elif",
+        "internalName": "Elif",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 59907,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQq14Sk88U37tIhiRndbNczqn0ectswZly90f1oCa_zbg&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-3450ee6fbf9a12d6b81fc5dafd37f23508fe0d39dced5e2e157f5cfe21e8b397"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/eseek.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "eseek",
+        "internalName": "eseek",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 37974,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://gesseh.net/wp-content/uploads/2024/10/keesatlogo.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-dca9d62eb430882cd48dc052fcd5447df76f9906960ffa4e6db3be38c0add2f0"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Faselhd.cs3",
+        "status": 1,
+        "version": 10,
+        "name": "Faselhd",
+        "internalName": "Faselhd",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 61054,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ03aoQBNDy_Hkm5MUGGvluPvK7To7BdGiSnzQn7WJ3fQ&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-d534f36c04e214d6e765ffc20d19366520d3826f5347232bd9e51e32d30c14c5"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/FushaarProvider.cs3",
+        "status": 1,
+        "version": 22,
+        "name": "FushaarProvider",
+        "internalName": "FushaarProvider",
+        "authors": [
+            "ramailo1"
+        ],
+        "description": "Fushaar Provider - Clean, Organized, and High-Performance",
+        "fileSize": 38649,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=fushaar.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-f2a20bcd532313c774fe51043134c80876e2d17ef380f25429f1e872e82b972d"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Krmzy.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Krmzy",
+        "internalName": "Krmzy",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "البحث لا يعمل حاليا مشكلة من الموقع",
+        "fileSize": 29636,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRwTnAJOvyri3uHzHxjkEdlaBBKs8MAvIuJtFmCoo9u5qYiuFpHZjcl6tDi&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-1ab78f3225da58ea60a69013b3de4f9d40e1eb37a5c21274f81fb6b852d851ac"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/LarozaTv.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "LarozaTv",
+        "internalName": "LarozaTv",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 157948,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/LarozaTv/icon.jpg",
+        "apiVersion": 1,
+        "fileHash": "sha256-a6dc1e093b0b010c7df6ccdcc0d1abfdeab1ea6ab0aff1bcff2ac602d0fd3dee"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Lodynet.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "Lodynet",
+        "internalName": "Lodynet",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 44495,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama"
+        ],
+        "iconUrl": "https://lodynet.watch/wp-content/themes/Lodynet2020/Img/Logo.webp",
+        "apiVersion": 1,
+        "fileHash": "sha256-2558de9c44f654523d33d77207c6d6595db22e87110e88d054f1f6e87fd4e452"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/MyCimaProvider.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "MyCimaProvider",
+        "internalName": "MyCimaProvider",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 171327,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AsianDrama"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTxoF3lscri32oVf0iQlhbjFEoUn2xg3OmQIx4wYdDmqw&s",
+        "apiVersion": 1,
+        "fileHash": "sha256-033e988a6e079eb725b74026dea9d0c972b3361247b34e1d339513d974e5b6bf"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/QisatTvProvider.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "QisatTvProvider",
+        "internalName": "QisatTvProvider",
+        "authors": [
+            "ramailo1"
+        ],
+        "description": "QisatTv Provider (Working)",
+        "fileSize": 30046,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime",
+            "Cartoon"
+        ],
+        "iconUrl": "https://www.qisat.tv/wp-content/uploads/2026/01/favicon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-7827983a307a4486334cb745f2d93958019ba3ea3e95290773bda75f013c62d4"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Replaymatch.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "Replaymatch",
+        "internalName": "Replaymatch",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 29843,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "en",
+        "tvTypes": [
+            "Movie",
+            "Others",
+            "live"
+        ],
+        "iconUrl": "https://fullmatchshows.com/wp-content/uploads/2024/04/LOGOSASO.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-61427b517db172d63aef953b3c3a6e4389404724d682fabe32cece0d60047407"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/RistoAnimeProvider.cs3",
+        "status": 1,
+        "version": 13,
+        "name": "RistoAnimeProvider",
+        "internalName": "RistoAnimeProvider",
+        "authors": [
+            "ramailo1"
+        ],
+        "description": "RistoAnime Provider - (In Progress)",
+        "fileSize": 29670,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "iconUrl": "https://tse3.mm.bing.net/th/id/OIP.hIrkWacyL-kolfolCf1OrgHaHa?cb=defcache2&defcache=1&rs=1&pid=ImgDetMain&o=7&rm=3",
+        "apiVersion": 1,
+        "fileHash": "sha256-95df3a7652bd731d4b5eb4c2d20926b822473a269fa00a8c05c5d0ff909a6228"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Shahid4u.cs3",
+        "status": 1,
+        "version": 7,
+        "name": "Shahid4u",
+        "internalName": "Shahid4u",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 186322,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS3Ig85ZYdRsjDw--peeI2RsBqOWmvnmvKKsT4UONdPMQ&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-6e8e0ea00c0ff8fc2ead392dd60b9770aad6865b059dc2a438c7d5fb21772ab0"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Shahidwbas.cs3",
+        "status": 1,
+        "version": 9,
+        "name": "Shahidwbas",
+        "internalName": "Shahidwbas",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 32931,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://cdn.wccftech.com/wp-content/uploads/2018/01/Youtube-music.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-80b78be914b6f010c7698b42f89ef9b916bc83dafed44330cddf55bab37fbddf"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Syria-live.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "Syria-live",
+        "internalName": "Syria-live",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 16742,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Live"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSF607wnarFL8Ob8KLPahUPJzcLjbtg1pEH0A&s",
+        "apiVersion": 1,
+        "fileHash": "sha256-dba038b11f01549cec54675fd75c58ea5ee2ac3501490eaaa24aecbe4d901e23"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Topcinema.cs3",
+        "status": 1,
+        "version": 6,
+        "name": "Topcinema",
+        "internalName": "Topcinema",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 30279,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "iconUrl": "https://web8.topcinema.cam/wp-content/uploads/2023/05/cropped-icon-32x32.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-e83cbfb213343e008ff4d650257717e471afc0f3ab7846f04bfca90fa572009c"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/TukTukcima.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "TukTukcima",
+        "internalName": "TukTukcima",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 42927,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ10TEG3tTtkEF9_g3IslEP3xs0wx9EVhBs7b_H5M1gpg&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-64e8a63d865a102058d71568283c31e55ccdda2a5fdfecc1083daebd980e0280"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/TuniflexBlog.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "TuniflexBlog",
+        "internalName": "TuniflexBlog",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 32888,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSo47ccjaIfUnxJjGujQd6qTKTZH70W6LFeaFXht5TE8w&s",
+        "apiVersion": 1,
+        "fileHash": "sha256-ef58a260d9e8e4f3871aaa19b746f8f4c62e314b5a6d498905137e39d03ccdde"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/TVgarden.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "TVgarden",
+        "internalName": "TVgarden",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 15574,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Live"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS9Lci-tXtOtWaHcEp9An7bqIkXs4yzH7EcfA&s",
+        "apiVersion": 1,
+        "fileHash": "sha256-38414688be7f033ced09e830028b4f488d4432b1831b4b5bc6bc62dc0b91ebb9"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Viu.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "Viu",
+        "internalName": "Viu",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 38046,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Drama"
+        ],
+        "iconUrl": "https://img.utdstc.com/icon/a99/c9e/a99c9ee56e731144b335282e9981a54a7584be93fc9644ad7a03b45552307876:200",
+        "apiVersion": 1,
+        "fileHash": "sha256-cfe2f00d6c432a168708832ac48464d17b18622512311f556cd6e18c9126f9e9"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Wecima.cs3",
+        "status": 1,
+        "version": 6,
+        "name": "Wecima",
+        "internalName": "Wecima",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 163403,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://wecima.ac/static/img/favicon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-3c0370aee69604d36bfd442b32290cd99c6155a4e9fdbf16779c0b831dfb2eb8"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Witanime.cs3",
+        "status": 1,
+        "version": 12,
+        "name": "Witanime",
+        "internalName": "Witanime",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 115290,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Anime",
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ7AH2oC7LwumXRpHM8_WLpIFvDIfmS67jkjlhsCKpPaZdqcneigzUQX4g&s=10",
+        "apiVersion": 1,
+        "fileHash": "sha256-7d186b666ad596e18dc8cf6157dde83a1dbf3e33ada98c87f27aa24f1731cb54"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/Youtube.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Youtube",
+        "internalName": "Youtube",
+        "authors": [
+            "Abodabodd"
+        ],
+        "description": "",
+        "fileSize": 129346,
+        "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+        "language": "ar",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Live",
+            "Anime",
+            "Music",
+            "Documentary"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/Abodabodd/Oldarabrepo/refs/heads/main/img/IMG_%D9%A2%D9%A0%D9%A2%D9%A5%D9%A1%D9%A2%D9%A0%D9%A6_%D9%A1%D9%A7%D9%A2%D9%A6%D9%A1%D9%A6.jpg",
+        "apiVersion": 1,
+        "fileHash": "sha256-aff2fd145d58601af6f843646d678fcd07d0aea493d979772a72fafa6bc48a9a"
+    }
+]
