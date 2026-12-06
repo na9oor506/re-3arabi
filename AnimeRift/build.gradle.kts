@@ -13,5 +13,5 @@ cloudstream {
         "Movie"
     )
 
-    iconUrl = "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/AnimeRift/icon.png"
+    iconUrl = "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/AnimeRift/icon.png"
 }

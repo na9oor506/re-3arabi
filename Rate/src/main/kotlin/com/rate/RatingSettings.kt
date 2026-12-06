@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
 object RatingSettings {
 
     private const val PLUGINS_URL =
-        "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/builds/plugins.json"
+        "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/builds/plugins.json"
 
     private const val COUNTER_API =
         "https://counterapi.com/api"

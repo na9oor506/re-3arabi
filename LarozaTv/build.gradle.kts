@@ -12,5 +12,5 @@ cloudstream {
         "TvSeries"
     )
 
-    iconUrl = "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/LarozaTv/icon.jpg"
+    iconUrl = "https://raw.githubusercontent.com/na9oor506/re-3arabi/refs/heads/main/LarozaTv/icon.jpg"
 }
