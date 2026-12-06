@@ -1,4 +1,4 @@
-version = 8
+version = 9
 
 cloudstream {
     description = ""
@@ -9,7 +9,8 @@ cloudstream {
 
     tvTypes = listOf(
         "TvSeries",
-        "Movie"
+        "Movie",
+        "Anime"
     )
 
     iconUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ03aoQBNDy_Hkm5MUGGvluPvK7To7BdGiSnzQn7WJ3fQ&s=10"

@@ -1,4 +1,4 @@
-version = 5
+version = 6
 
 cloudstream {
     description = ""
@@ -8,6 +8,7 @@ cloudstream {
     status = 1
 
     tvTypes = listOf(
+        "Anime",
         "TvSeries",
         "Movie"
     )

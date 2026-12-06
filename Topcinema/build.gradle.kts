@@ -1,4 +1,4 @@
-version = 4
+version = 5
 
 cloudstream {
     description = ""
@@ -9,7 +9,8 @@ cloudstream {
 
     tvTypes = listOf(
         "Movie",
-        "TvSeries"
+        "TvSeries",
+        "Anime"
     )
 
     iconUrl = "https://web8.topcinema.cam/wp-content/uploads/2023/05/cropped-icon-32x32.png"

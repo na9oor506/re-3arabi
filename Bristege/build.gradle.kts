@@ -1,11 +1,11 @@
-version = 4
+version = 5
 
 cloudstream {
-    description = ""
+    description = "متوقف/مهلة TLS"
     authors = listOf("Abodabodd")
     language = "ar"
 
-    status = 1
+    status = 0
 
     tvTypes = listOf(
         "Anime"
