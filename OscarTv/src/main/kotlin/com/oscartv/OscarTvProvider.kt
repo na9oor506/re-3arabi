@@ -17,7 +17,7 @@ import kotlinx.serialization.json.intOrNull
 class OscarTvProvider : MainAPI() {
 
     override var name = "Oscar TV"
-    override var mainUrl = "https://ostv-11-11.xyz"
+    override var mainUrl = "https://brightpebblenorthfield.shop"
     override var lang = "ar"
     override val hasMainPage = true
     override val hasDownloadSupport = true
@@ -55,7 +55,7 @@ class OscarTvProvider : MainAPI() {
     /** flech.tn computes fresh X-Iron-* headers per URL -> required for every API call */
     private suspend fun call(path: String): JsonObject? = try {
         val url = "$mainUrl/$path"
-        val h = json.parseToJsonElement(
+        val prep = json.parseToJsonElement(
             app.post(
                 STEP1,
                 headers = mapOf(
@@ -64,12 +64,13 @@ class OscarTvProvider : MainAPI() {
                 ),
                 data = mapOf("url" to url),
             ).text
-        ).let { (it as? JsonObject)?.get("headers") as? JsonObject }
-        if (h == null) return null
+        ) as? JsonObject
+        val h = prep?.get("headers") as? JsonObject ?: return null
+        val targetUrl = prep.str("url") ?: url
         val headers = h.entries.mapNotNull { (k, v) ->
             (v as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { k to it }
         }.filter { it.first !in setOf("Host", "Connection") }.toMap()
-        (app.get(url, headers = headers).text).jsonObjectSafe()
+        (app.get(targetUrl, headers = headers).text).jsonObjectSafe()
     } catch (_: Exception) { null }
 
     private fun String.jsonObjectSafe(): JsonObject? = try {
