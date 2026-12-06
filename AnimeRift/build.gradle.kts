@@ -1,4 +1,4 @@
-version = 3
+version = 4
 
 cloudstream {
     description = "⚠️ تنبيه: يُرجى استخدام VPN لتجنب حظر عنوان الـ IP الخاص بك"
