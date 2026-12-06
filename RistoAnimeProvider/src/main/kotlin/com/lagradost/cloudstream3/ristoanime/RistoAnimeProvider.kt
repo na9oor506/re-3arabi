@@ -117,8 +117,6 @@ class RistoAnimeProvider : MainAPI() {
         val poster = fixUrlNull(doc.extractPoster())
         val description = doc.selectFirst(".StoryArea p, .StoryArea, .description, .plot, .summary")?.text()?.trim()
         val tags = doc.select("a[href*='/genre/']").map { it.text().trim() }.distinct()
-
-        // Determine if this is a series or movie
         val hasEpisodeList = doc.select(".EpisodesList").isNotEmpty()
         val isSeriesUrl = cleanUrl.contains("/series/")
         val isSeries = isSeriesUrl || hasEpisodeList
@@ -126,16 +124,12 @@ class RistoAnimeProvider : MainAPI() {
 
         return if (isSeries) {
             val allEpisodes = mutableListOf<Episode>()
-
-            // On /series/ pages, check if there are multiple seasons (SeasonsList with links)
-            // Each season link points to a /series/ sub-page with its own EpisodesList
             val seasonLinks = doc.select(".SeasonsList a[href], .SeasonsList > ul li a[href]")
                 .mapNotNull { fixUrlNull(it.attr("href")) }
                 .filter { it.contains("/series/") }
                 .distinct()
 
             if (seasonLinks.isNotEmpty()) {
-                // Multi-season: fetch each season page and collect its episodes
                 seasonLinks.forEachIndexed { idx, seasonUrl ->
                     val seasonNum = idx + 1
                     try {
@@ -146,14 +140,10 @@ class RistoAnimeProvider : MainAPI() {
                     } catch (_: Exception) {}
                 }
             }
-
-            // Also parse episodes from the current page (covers single-season series and episode pages)
             if (allEpisodes.isEmpty()) {
                 val seasonNum = extractSeasonNum(cleanUrl)
                 allEpisodes.addAll(parseEpisodeList(doc, seasonNum))
             }
-
-            // Sort ascending by season then episode number
             val sorted = allEpisodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
 
             newAnimeLoadResponse(title, cleanUrl, type) {
@@ -179,7 +169,6 @@ class RistoAnimeProvider : MainAPI() {
 
     /** Extracts the season number from a URL slug (e.g. الموسم-3 → 3). */
     private fun extractSeasonNum(url: String): Int {
-        // Try Arabic season pattern in URL: %d8%a7%d9%84%d9%85%d9%88%d8%b3%d9%85 = الموسم
         val decoded = java.net.URLDecoder.decode(url, "UTF-8")
         return Regex("""الموسم[- _]*(\d+)""").find(decoded)?.groupValues?.get(1)?.toIntOrNull()
             ?: Regex("""season[- _]*(\d+)""", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.toIntOrNull()
@@ -193,14 +182,11 @@ class RistoAnimeProvider : MainAPI() {
      */
     private fun parseEpisodeList(doc: org.jsoup.nodes.Document, seasonNum: Int): List<Episode> {
         val episodeList = doc.selectFirst(".EpisodesList") ?: return emptyList()
-
-        // Episodes are <a> tags directly inside .EpisodesList
         val links = episodeList.select("a[href]")
         if (links.isEmpty()) return emptyList()
 
         val episodes = links.mapNotNull { a ->
             val epUrl = fixUrlNull(a.attr("href")) ?: return@mapNotNull null
-            // Episode number is in <em> tag inside the <a>
             val epNumStr = a.selectFirst("em")?.text()?.trim()
             val epNum = epNumStr?.toIntOrNull()
                 ?: Regex("""\d+""").find(a.text())?.value?.toIntOrNull()
@@ -212,8 +198,6 @@ class RistoAnimeProvider : MainAPI() {
                 this.season = seasonNum
             }
         }
-
-        // Site lists newest-first; reverse so ep 1 comes first
         return episodes.reversed()
     }
 
@@ -225,8 +209,6 @@ class RistoAnimeProvider : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val postUrl = data.replaceDomain().removeSuffix("/watch").removeSuffix("/download")
-
-        // 1. Check direct /watch page first
         try {
             val watchDoc = app.get("$postUrl/watch", headers = headers()).document
             watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
@@ -248,8 +230,6 @@ class RistoAnimeProvider : MainAPI() {
                 }
             }
         } catch (_: Exception) {}
-
-        // 2. Also check post page and AJAX Watch.php
         val postDoc = app.get(postUrl, headers = headers()).document
         politeDelay(200)
 

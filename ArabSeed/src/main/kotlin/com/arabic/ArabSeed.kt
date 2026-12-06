@@ -7,7 +7,6 @@ import com.lagradost.nicehttp.NiceResponse
 import kotlinx.coroutines.delay
 
 class ArabSeed : MainAPI() {
-    // ArabSeed uses rotating domains, this is the current main one
     override var mainUrl = "https://a.asd.homes"
     private val altUrl = "https://a.asd.homes/main"
     override var name = "ArabSeed"
@@ -23,19 +22,13 @@ class ArabSeed : MainAPI() {
         "$altUrl/series/?page=" to "مسلسلات",
         "$altUrl/latest/?page=" to "أحدث الإضافات"
     )
-
-    // Helper method to simulate the "ScraperInterceptor" logic:
-    // Retry on 403/503 with slight header modification or delay.
     private suspend fun getSafe(url: String, headers: Map<String, String>? = null): NiceResponse {
         return try {
             app.get(url, headers = headers ?: emptyMap())
         } catch (e: Exception) {
-            // Retry once with a "cache bust" or slight tweak
             val newHeaders = (headers ?: emptyMap()).toMutableMap()
             newHeaders["Cache-Control"] = "no-cache"
             newHeaders["Pragma"] = "no-cache"
-            
-            // Small delay to be "human-like"
             delay(1000) 
             
             app.get(url, headers = newHeaders)
@@ -132,11 +125,7 @@ class ArabSeed : MainAPI() {
         val year = document.selectFirst(".year, span.year")?.text()?.toIntOrNull()
             ?: Regex("(\\d{4})").find(title)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val tags = document.select(".genre a, .genres a, .tags a").map { it.text() }
-        
-        // Check for episodes
         val episodes = mutableListOf<Episode>()
-        
-        // Get seasons
         document.select(".Seasons a, .season-list a, a.season").forEach { season ->
             val seasonHref = season.attr("href")
             val seasonNum = Regex("(\\d+)").find(season.text())?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
@@ -157,12 +146,9 @@ class ArabSeed : MainAPI() {
                         }
                     }
                 } catch (e: Exception) {
-                    // Skip problematic seasons
                 }
             }
         }
-        
-        // Direct episode list
         if (episodes.isEmpty()) {
             document.select(".EpsList a, .episodes a, a.episode").forEach { ep ->
                 val epHref = ep.attr("href")
@@ -201,8 +187,6 @@ class ArabSeed : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val document = getSafe(data).document
-        
-        // Find server tabs
         document.select(".WatchServers a, .serversList a, button[data-url], .servers a").forEach { server ->
             val serverUrl = server.attr("data-url").ifBlank { 
                 server.attr("data-link").ifBlank { 
@@ -213,16 +197,12 @@ class ArabSeed : MainAPI() {
                 loadExtractor(serverUrl, mainUrl, subtitleCallback, callback)
             }
         }
-        
-        // Find iframes
         document.select("iframe").forEach { iframe ->
             val src = iframe.attr("src").ifBlank { iframe.attr("data-src") }
             if (src.isNotBlank() && src.startsWith("http")) {
                 loadExtractor(src, mainUrl, subtitleCallback, callback)
             }
         }
-        
-        // Direct video sources
         document.select("video source, source").forEach { source ->
             val src = source.attr("src")
             if (src.isNotBlank() && (src.contains(".mp4") || src.contains(".m3u8"))) {
@@ -238,8 +218,6 @@ class ArabSeed : MainAPI() {
                 )
             }
         }
-        
-        // Parse scripts for video URLs
         document.select("script").forEach { script ->
             val scriptData = script.data()
             

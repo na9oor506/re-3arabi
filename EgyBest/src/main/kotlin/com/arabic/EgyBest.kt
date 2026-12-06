@@ -22,24 +22,13 @@ class EgyBest : MainAPI() {
         "$mainUrl/movies/arabic?page=" to "أفلام عربية",
         "$mainUrl/series/arabic?page=" to "مسلسلات عربية"
     )
-
-    // Helper method to simulate the "ScraperInterceptor" logic:
-    // Retry on 403/503 with slight header modification or delay.
     private suspend fun getSafe(url: String, headers: Map<String, String>? = null): NiceResponse {
         return try {
             app.get(url, headers = headers ?: emptyMap())
         } catch (e: Exception) {
-            // Retry once with a "cache bust" or slight tweak
             val newHeaders = (headers ?: emptyMap()).toMutableMap()
             newHeaders["Cache-Control"] = "no-cache"
             newHeaders["Pragma"] = "no-cache"
-            
-            // ReCaptcha placeholder: 
-            // If we detected a captcha keys here, we would use: 
-            // val token = ReCaptcha.getCaptchaToken(url, "SITE_KEY")
-            // newHeaders["Recaptcha-Token"] = token
-            
-            // Small delay to be "human-like"
             delay(1000) 
             
             app.get(url, headers = newHeaders)
@@ -131,11 +120,7 @@ class EgyBest : MainAPI() {
         val duration = document.selectFirst(".runtime, .duration, .time")?.text()?.let {
             Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull()
         }
-        
-        // Check for seasons/episodes
         val episodes = mutableListOf<Episode>()
-        
-        // Get seasons
         document.select(".seasons a, .season-list a, a.season, .tabs-seasons a").forEach { season ->
             val seasonHref = season.attr("href")
             val seasonNum = Regex("(\\d+)").find(season.text())?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
@@ -157,12 +142,9 @@ class EgyBest : MainAPI() {
                         }
                     }
                 } catch (e: Exception) {
-                    // Skip problematic seasons
                 }
             }
         }
-        
-        // Direct episode list on current page
         if (episodes.isEmpty()) {
             document.select(".episodes a, .episode-list a, a.episode, .eps a").forEach { ep ->
                 val epHref = ep.attr("href")
@@ -204,8 +186,6 @@ class EgyBest : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val document = getSafe(data).document
-        
-        // EgyBest often uses server tabs
         document.select(".servers a, .server-list a, .watch-servers a, button[data-url]").forEach { server ->
             val serverUrl = server.attr("data-url").ifBlank { 
                 server.attr("data-link").ifBlank { 
@@ -216,16 +196,12 @@ class EgyBest : MainAPI() {
                 loadExtractor(serverUrl, mainUrl, subtitleCallback, callback)
             }
         }
-        
-        // Find iframes
         document.select("iframe").forEach { iframe ->
             val src = iframe.attr("src").ifBlank { iframe.attr("data-src") }
             if (src.isNotBlank() && src.startsWith("http")) {
                 loadExtractor(src, mainUrl, subtitleCallback, callback)
             }
         }
-        
-        // Check for direct download links
         document.select(".download a, .downloads a, a.dl, a[href*='download']").forEach { dl ->
             val dlUrl = dl.attr("href")
             if (dlUrl.contains(".mp4") || dlUrl.contains(".m3u8")) {
@@ -248,12 +224,8 @@ class EgyBest : MainAPI() {
                 )
             }
         }
-        
-        // Parse inline scripts
         document.select("script").forEach { script ->
             val scriptData = script.data()
-            
-            // Find HLS streams
             Regex("""["'](https?://[^"']+\.m3u8[^"']*)["']""").findAll(scriptData).forEach { match ->
                 callback.invoke(
                     newExtractorLink(
@@ -266,8 +238,6 @@ class EgyBest : MainAPI() {
                     }
                 )
             }
-            
-            // Find MP4 files
             Regex("""["'](https?://[^"']+\.mp4[^"']*)["']""").findAll(scriptData).forEach { match ->
                 val mp4Url = match.groupValues[1]
                 val quality = when {

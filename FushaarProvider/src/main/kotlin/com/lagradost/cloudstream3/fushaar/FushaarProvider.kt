@@ -160,8 +160,6 @@ class FushaarProvider : MainAPI() {
                 this.recommendations = recommendations
             }
         }
-
-        // The "watch" page might be different. Let's find the play button.
         val watchUrl = doc.selectFirst("a.video-play-button, a#play-video")?.attr("href") ?: url
 
         return newMovieLoadResponse(
@@ -189,8 +187,6 @@ class FushaarProvider : MainAPI() {
     ): Boolean {
         var anySuccess = false
         val doc = app.get(data).document
-        
-        // Method 0: Check if 'data' URL itself has a hash (common when load() passes an akoam redirect)
         if (data.contains("hash=")) {
             val hashValue = Regex("""[?&]hash=([^&]+)""").find(data)?.groupValues?.get(1)
             hashValue?.split("__")?.forEach { part ->
@@ -204,8 +200,6 @@ class FushaarProvider : MainAPI() {
             }
         }
         if (anySuccess) return true
-
-        // Method 1: Decode Base64 from akoam (Handle __ separator)
         doc.select("a[href*='akoam.news/article454']")
             .mapNotNull { it.attr("href").takeIf { it.isNotBlank() } }
             .forEach { link ->
@@ -225,8 +219,6 @@ class FushaarProvider : MainAPI() {
             }
         
         if (anySuccess) return true
-
-        // Method 2: Slug fallback (Improved)
         if (data.contains("/video-")) {
             try {
                 val slug = data.substringAfterLast("/video-").substringBefore("-ar-online").substringBefore("/").trim()
@@ -239,15 +231,11 @@ class FushaarProvider : MainAPI() {
             } catch (e: Exception) { 
             }
         }
-
-        // Method 3: Direct buttons
         doc.select("a.video-play-button, a#play-video, div#FCplayer a")
             .mapNotNull { it.attr("href").takeIf { it.isNotBlank() && it != data } }
             .distinct().forEach { playerUrl ->
                 if (loadExtractorDirect(playerUrl, data, subtitleCallback, callback)) anySuccess = true
             }
-
-        // Method 4: Check iframes on page (including internal /embed/ pages)
         doc.select("iframe[src]").forEach { iframe ->
             var src = iframe.attr("src")
             if (src.startsWith("//")) src = "https:$src"
