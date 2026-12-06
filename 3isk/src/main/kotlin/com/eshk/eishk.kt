@@ -22,6 +22,10 @@ class eishk : MainAPI() {
     override var lang = "ar"
     override val hasMainPage = true
 
+    private val headers = mapOf(
+        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    )
+
     private fun Element.toSearchResponse(): SearchResponse? {
 
         val encodedUrl = this.attr("data-clse")
