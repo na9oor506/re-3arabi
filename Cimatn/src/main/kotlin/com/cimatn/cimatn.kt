@@ -34,16 +34,19 @@ class CimaTn : MainAPI() {
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val url = if (page == 1) request.data else "${request.data}?max-results=20"
         val doc = app.get(url).document
-        val home = doc.select("#holder a.itempost").mapNotNull { toSearchResult(it) }
+        val home = doc.select("#holder a.card, #holder a.itempost").mapNotNull { toSearchResult(it) }
         return newHomePageResponse(request.name, home)
     }
 
     private fun toSearchResult(element: Element): SearchResponse? {
-        val title = element.select("#item-name").text().trim()
+        val title = element.selectFirst("h3.title, #item-name")?.text()?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: element.attr("title").trim()
+        if (title.isBlank()) return null
         val url = element.attr("href")
         var posterUrl = element.select("img").attr("src")
         posterUrl = fixPoster(posterUrl)
-        val year = element.select(".entry-label").text().trim().toIntOrNull()
+        val year = element.selectFirst(".liList li, .entry-label")?.text()?.trim()?.toIntOrNull()
 
         return newMovieSearchResponse(title, url, TvType.Movie) {
             this.posterUrl = posterUrl
@@ -54,7 +57,7 @@ class CimaTn : MainAPI() {
     override suspend fun search(query: String): List<SearchResponse> {
         val url = "$mainUrl/search?q=$query"
         val doc = app.get(url).document
-        return doc.select("#holder a.itempost").mapNotNull { toSearchResult(it) }
+        return doc.select("#holder a.card, #holder a.itempost").mapNotNull { toSearchResult(it) }
     }
 
     override suspend fun load(url: String): LoadResponse {

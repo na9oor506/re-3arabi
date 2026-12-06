@@ -1,11 +1,11 @@
-version = 3
+version = 4
 
 cloudstream {
     description = ""
     authors = listOf("Abodabodd")
     language = "ar"
 
-    status = 0
+    status = 1
 
     tvTypes = listOf(
         "TvSeries",
