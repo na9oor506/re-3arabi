@@ -71,6 +71,8 @@ def doh_resolve(host):
 def probe_plugin(p):
     if p["status"] == 0:
         return {**p, "badge": "⚪ معطّل", "state": "DISABLED", "ms": 0, "note": "معطّل في build.gradle.kts (status = 0)"}
+    if p["folder"].lower() in ("cinemana", "cee", "vodu"):
+        return {**p, "badge": "🟣 خارج النطاق (العراق)", "state": "REGION", "ms": 0, "note": "مخصص لشبكات داخل العراق فقط"}
     url = p["url"]
     if not url or not url.startswith("http"):
         return {**p, "badge": "🟡 ديناميكي", "state": "DYNAMIC", "ms": 0, "note": "يُجلب الرابط وقت التشغيل"}
@@ -134,7 +136,7 @@ def main():
         for fut in as_completed(futs):
             results.append(fut.result())
 
-    order = {"OK": 0, "BYPASS": 1, "DYNAMIC": 2, "ERROR": 3, "DEAD": 4, "DISABLED": 5}
+    order = {"OK": 0, "BYPASS": 1, "DYNAMIC": 2, "REGION": 3, "ERROR": 4, "DEAD": 5, "DISABLED": 6}
     results.sort(key=lambda x: (order.get(x["state"], 9), x["name"].lower()))
 
     counts = {k: sum(1 for r in results if r["state"] == k) for k in order}
@@ -147,6 +149,7 @@ def main():
         "",
         f"- 🟢 **يعمل مباشرة:** {counts['OK']}",
         f"- 🟡 **يعمل بتخطي الحجب (DoH / SmartDPI / Cloudflare):** {counts['BYPASS'] + counts['DYNAMIC']}",
+        f"- 🟣 **خارج النطاق (شبكات العراق فقط):** {counts['REGION']}",
         f"- 🔴 **به خطأ أو منتهي:** {counts['ERROR'] + counts['DEAD']}",
         f"- ⚪ **معطّل (`status = 0`):** {counts['DISABLED']}",
         "",
