@@ -1,7 +1,14 @@
 rootProject.name = "CloudstreamPlugins"
 
 
-val disabled = listOf<String>()
+val disabled = listOf(
+    "Tuniflix",
+    "Yacintv",
+    "Rate",
+    "cinemana",
+    "Cee",
+    "Vodu"
+)
 
 File(rootDir, ".").eachDir { dir ->
     if (!disabled.contains(dir.name) && File(dir, "build.gradle.kts").exists()) {

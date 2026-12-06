@@ -13,7 +13,18 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
+def get_disabled_folders():
+    sg = os.path.join(REPO_DIR, "settings.gradle.kts")
+    if not os.path.exists(sg):
+        return set()
+    txt = open(sg, encoding="utf-8", errors="ignore").read()
+    m = re.search(r"val\s+disabled\s*=\s*listOf[^(]*\((.*?)\)", txt, re.S)
+    if not m:
+        return set()
+    return set(re.findall(r'"([^"]+)"', m.group(1)))
+
 def extract_plugins():
+    disabled_folders = get_disabled_folders()
     plugins = []
     for entry in sorted(os.listdir(REPO_DIR)):
         pdir = os.path.join(REPO_DIR, entry)
@@ -51,6 +62,7 @@ def extract_plugins():
             "name": pname,
             "version": version,
             "status": status,
+            "excluded": entry in disabled_folders,
             "types": types,
             "url": murl,
         })
@@ -69,10 +81,10 @@ def doh_resolve(host):
         return []
 
 def probe_plugin(p):
-    if p["status"] == 0:
-        return {**p, "badge": "⚪ معطّل", "state": "DISABLED", "ms": 0, "note": "معطّل في build.gradle.kts (status = 0)"}
     if p["folder"].lower() in ("cinemana", "cee", "vodu"):
-        return {**p, "badge": "🟣 خارج النطاق (العراق)", "state": "REGION", "ms": 0, "note": "مخصص لشبكات داخل العراق فقط"}
+        return {**p, "badge": "🟣 خارج النطاق (العراق)", "state": "REGION", "ms": 0, "note": "مخصص لشبكات داخل العراق فقط (مستبعد من التطبيق)"}
+    if p["status"] == 0 or p.get("excluded"):
+        return {**p, "badge": "⚪ مستبعد", "state": "DISABLED", "ms": 0, "note": "موجود في المستودع ومستبعد من البناء في التطبيق"}
     url = p["url"]
     if not url or not url.startswith("http"):
         return {**p, "badge": "🟡 ديناميكي", "state": "DYNAMIC", "ms": 0, "note": "يُجلب الرابط وقت التشغيل"}
