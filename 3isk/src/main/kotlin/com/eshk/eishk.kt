@@ -13,7 +13,6 @@ import com.lagradost.cloudstream3.utils.newExtractorLink
 import android.util.Log
 import kotlin.io.encoding.Base64
 import android.service.controls.ControlsProviderService.TAG
-import com.lagradost.cloudstream3.syncproviders.providers.OpenSubtitlesApi.Companion.headers
 
 
 class eishk : MainAPI() {
@@ -83,7 +82,7 @@ class eishk : MainAPI() {
     override suspend fun search(query: String): List<SearchResponse> {
         val url = "$mainUrl/search/$query/"
         Log.d(TAG, "search called with query: '$query', URL: $url")
-        val document = app.get(url, headers = headers).document
+        val document = app.get(url, headers = mapOf("User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")).document
 
         val results = document.select("ul.search-page li.type_item_box a.type_item").mapNotNull {
             it.toSearchResponse()

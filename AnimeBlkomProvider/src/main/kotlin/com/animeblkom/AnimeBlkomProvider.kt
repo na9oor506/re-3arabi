@@ -4,8 +4,10 @@ package com.animeblkom
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
+import com.lagradost.cloudstream3.utils.newExtractorLink
 import org.jsoup.nodes.Element
 
 class AnimeBlkom : MainAPI() {
@@ -79,18 +81,16 @@ class AnimeBlkom : MainAPI() {
         val episodes = arrayListOf<Episode>()
         val episodeElements = doc.select(".episode-link")
         if(episodeElements.isEmpty()) {
-            episodes.add(Episode(
-                url,
-                "Watch",
-            ))
+            episodes.add(newEpisode(url) {
+                this.name = "Watch"
+            })
         } else {
             episodeElements.map {
                 val a = it.select("a")
-                episodes.add(Episode(
-                    mainUrl + a.attr("href"),
-                    a.text().replace(":"," "),
-                    episode = a.select("span").not(".pull-left").last()?.text()?.toIntOrNull()
-                ))
+                episodes.add(newEpisode(mainUrl + a.attr("href")) {
+                    this.name = a.text().replace(":", " ")
+                    this.episode = a.select("span").not(".pull-left").last()?.text()?.toIntOrNull()
+                })
             }
         }
         return newAnimeLoadResponse(title, url, type) {
@@ -118,26 +118,29 @@ class AnimeBlkom : MainAPI() {
                 if(url.startsWith("https://animetitans.net/")) {
                     val iframe = app.get(url).document
                     callback.invoke(
-                        ExtractorLink(
+                        newExtractorLink(
                             this.name,
                             "Animetitans " + it.text(),
                             iframe.select("script").last()?.data()?.substringAfter("source: \"")?.substringBefore("\"").toString(),
-                            this.mainUrl,
-                            Qualities.Unknown.value,
-                            isM3u8 = true
-                        )
+                            ExtractorLinkType.M3U8
+                        ) {
+                            this.referer = mainUrl
+                            this.quality = Qualities.Unknown.value
+                        }
                     )
                 } else if(it.text() == "Blkom") {
                     val iframe = app.get(url).document
                     iframe.select("source").forEach { source ->
                         callback.invoke(
-                            ExtractorLink(
+                            newExtractorLink(
                                 this.name,
                                 it.text(),
                                 source.attr("src"),
-                                this.mainUrl,
-                                source.attr("res").toInt()
-                            )
+                                ExtractorLinkType.VIDEO
+                            ) {
+                                this.referer = mainUrl
+                                this.quality = source.attr("res").toIntOrNull() ?: Qualities.Unknown.value
+                            }
                         )
                     }
                 } else {
@@ -147,16 +150,18 @@ class AnimeBlkom : MainAPI() {
                 }
             }
         }
-        doc.select(".panel .panel-body a").apmap {
+        doc.select(".panel .panel-body a").amap {
             println(it.text())
             callback.invoke(
-                ExtractorLink(
+                newExtractorLink(
                     this.name,
                     it.attr("title") + " " + it.select("small").text() + " Download Source",
                     it.attr("href"),
-                    this.mainUrl,
-                    it.text().replace("p.*| ".toRegex(),"").toInt(),
-                )
+                    ExtractorLinkType.VIDEO
+                ) {
+                    this.referer = mainUrl
+                    this.quality = it.text().replace("p.*| ".toRegex(), "").toIntOrNull() ?: Qualities.Unknown.value
+                }
             )
         }
         return true
