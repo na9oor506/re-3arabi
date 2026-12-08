@@ -554,6 +554,24 @@ class WitAnime : MainAPI() {
                                 } catch (e: Exception) {
                                     Log.e(TAG, "فشل استخراج سيرفر ميجا عبر MegaExtractor: $e")
                                 }
+                            } else if (embedUrl.contains("drive.google.com")) {
+                                try {
+                                    GoogleDriveExtractor().getUrl(embedUrl, finalWatchUrl, subtitleCallback) { link ->
+                                        foundAny = true
+                                        callback(link)
+                                    }
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "فشل استخراج GoogleDrive: $e")
+                                }
+                            } else if (embedUrl.contains("hgcloud") || embedUrl.contains("vibuxer")) {
+                                try {
+                                    HgCloudExtractor().getUrl(embedUrl, finalWatchUrl, subtitleCallback) { link ->
+                                        foundAny = true
+                                        callback(link)
+                                    }
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "فشل استخراج HgCloud: $e")
+                                }
                             } else {
                                 loadExtractor(embedUrl, finalWatchUrl, subtitleCallback) { link ->
                                     foundAny = true
