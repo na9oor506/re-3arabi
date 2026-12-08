@@ -77,10 +77,11 @@ class FushaarProvider : MainAPI() {
         val isCategoryPage = url.contains("/category/") && !url.contains("/category/مسلسلات-اون-لاين-online-series/")
         val breadcrumbs = doc.select("ol.breadcrumbs a, .breadcrumbs a")
         val isMoviePage = !isCategoryPage && breadcrumbs.any {
-            it.attr("href").contains("/category/افلام-اون-لاين-online-movies/")
+            val h = try { java.net.URLDecoder.decode(it.attr("href"), "UTF-8") } catch (_: Exception) { it.attr("href") }
+            h.contains("/category/افلام-اون-لاين-online-movies/")
         }
         val seriesCrumb = breadcrumbs.firstOrNull { 
-            val h = it.attr("href")
+            val h = try { java.net.URLDecoder.decode(it.attr("href"), "UTF-8") } catch (_: Exception) { it.attr("href") }
             h.contains("/category/") && 
             !h.contains("/category/مسلسلات-اون-لاين-online-series/") && 
             !h.contains("/category/افلام-اون-لاين-online-movies/") &&
