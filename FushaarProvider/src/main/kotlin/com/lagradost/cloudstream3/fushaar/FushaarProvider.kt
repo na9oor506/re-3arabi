@@ -87,7 +87,7 @@ class FushaarProvider : MainAPI() {
             h != "$mainUrl/"
         }
         val isSeries = !isMoviePage && (
-            isCategoryPage ||
+            isCategoryPage || seriesCrumb != null ||
             rawTitle.contains("مسلسل") || rawTitle.contains("الحلقة") ||
             url.contains("مسلسل") || url.contains("الحلقة")
         )
