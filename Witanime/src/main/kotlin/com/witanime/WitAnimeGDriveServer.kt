@@ -228,7 +228,6 @@ object WitAnimeGDriveServer {
                 cursor += bytesWrittenInChunk
             }
         } catch (_: Exception) {
-            // Normal on player seek/close
         } finally {
             try { socket.close() } catch (_: Exception) {}
         }
