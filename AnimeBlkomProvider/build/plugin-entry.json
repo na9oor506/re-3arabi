@@ -1,0 +1,21 @@
+{
+    "url": "https://raw.githubusercontent.com/na9oor506/re-3arabi/builds/AnimeBlkomProvider.cs3",
+    "status": 1,
+    "version": 3,
+    "name": "AnimeBlkomProvider",
+    "internalName": "AnimeBlkomProvider",
+    "authors": [
+        "ImZaw"
+    ],
+    "fileSize": 17549,
+    "repositoryUrl": "https://github.com/na9oor506/re-3arabi",
+    "language": "ar",
+    "tvTypes": [
+        "Anime",
+        "AnimeMovie",
+        "OVA"
+    ],
+    "iconUrl": "https://www.google.com/s2/favicons?domain=animeblkom.net&sz=%size%",
+    "apiVersion": 1,
+    "fileHash": "sha256-1bea39051efb8356280ada68330e33962814cdf424c14a95752a5920a7ad6250"
+}

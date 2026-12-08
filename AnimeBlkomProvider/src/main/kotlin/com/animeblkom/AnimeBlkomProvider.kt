@@ -2,19 +2,16 @@ package com.animeblkom
 
 
 import android.util.Log
-import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
+import com.lagradost.cloudstream3.network.CloudflareKiller
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.nicehttp.NiceResponse
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.jsoup.nodes.Element
-import java.net.URL
 
 class AnimeBlkom : MainAPI() {
     override var mainUrl = "https://animeblkom.net"
@@ -29,72 +26,24 @@ class AnimeBlkom : MainAPI() {
     )
 	
     private val browserUa = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
-    private var savedCookies: String? = null
-    private val cfMutex = Mutex()
+    private val cfKiller by lazy { CloudflareKiller() }
 
     private fun buildHeaders(referer: String? = null): MutableMap<String, String> {
-        val headers = mutableMapOf(
+        return mutableMapOf(
             "User-Agent" to browserUa,
             "Referer" to (referer ?: "$mainUrl/"),
             "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
-            "Accept-Language" to "ar,en-US;q=0.9,en;q=0.8",
-            "Upgrade-Insecure-Requests" to "1"
+            "Accept-Language" to "ar,en-US;q=0.9,en;q=0.8"
         )
-        savedCookies?.let { headers["Cookie"] = it }
-        return headers
     }
 
     private suspend fun httpGet(url: String, referer: String? = null): NiceResponse {
-        var currentRequestUrl = url
-        var headers = buildHeaders(referer)
-
-        var res = app.get(currentRequestUrl, headers = headers, timeout = 30)
-        val isCfChallenge = { r: NiceResponse ->
-            r.code in listOf(403, 503, 429) ||
-                r.text.contains("Just a moment", ignoreCase = true) ||
-                r.text.contains("cf-browser-verification", ignoreCase = true)
-        }
-        if (isCfChallenge(res)) {
-            cfMutex.withLock {
-                val currentCookies = try {
-                    CookieManager.getInstance().getCookie(currentRequestUrl)
-                } catch (_: Exception) {
-                    null
-                }
-                var solvedViaCache = false
-                if (!currentCookies.isNullOrBlank() && currentCookies != savedCookies && currentCookies.contains("cf_clearance")) {
-                    savedCookies = currentCookies
-                    val probeRes = app.get(currentRequestUrl, headers = buildHeaders(referer), timeout = 30)
-                    if (!isCfChallenge(probeRes)) {
-                        res = probeRes
-                        solvedViaCache = true
-                    }
-                }
-                if (!solvedViaCache) {
-                    val activity = CommonActivity.activity
-                    if (activity != null) {
-                        val solverResult = CloudflareSolver.solve(activity, currentRequestUrl, browserUa)
-                        if (solverResult != null) {
-                            if (!solverResult.cookies.isNullOrEmpty()) {
-                                savedCookies = solverResult.cookies
-                            }
-                            if (solverResult.finalUrl != currentRequestUrl) {
-                                try {
-                                    val newHost = URL(solverResult.finalUrl).host
-                                    if (newHost.contains("blkom", ignoreCase = true)) {
-                                        mainUrl = "https://$newHost"
-                                    }
-                                } catch (_: Exception) {
-                                }
-                                currentRequestUrl = solverResult.finalUrl
-                            }
-                        }
-                    }
-                    res = app.get(currentRequestUrl, headers = buildHeaders(referer), timeout = 30)
-                }
-            }
-        }
-        return res
+        return app.get(
+            url,
+            headers = buildHeaders(referer),
+            interceptor = cfKiller,
+            timeout = 30
+        )
     }
 
     private fun Element.toSearchResponse(): SearchResponse? {
