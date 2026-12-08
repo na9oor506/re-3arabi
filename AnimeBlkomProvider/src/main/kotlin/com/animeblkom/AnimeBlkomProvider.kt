@@ -1,6 +1,7 @@
 package com.animeblkom
 
 
+import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -8,7 +9,11 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import com.lagradost.nicehttp.NiceResponse
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jsoup.nodes.Element
+import java.net.URL
 
 class AnimeBlkom : MainAPI() {
     override var mainUrl = "https://animeblkom.net"
@@ -22,7 +27,63 @@ class AnimeBlkom : MainAPI() {
         TvType.OVA,
     )
 	
-    private val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    private val browserUa = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
+    private var savedCookies: String? = null
+    private val cfMutex = Mutex()
+
+    private fun buildHeaders(referer: String? = null): MutableMap<String, String> {
+        val headers = mutableMapOf(
+            "User-Agent" to browserUa,
+            "Referer" to (referer ?: "$mainUrl/"),
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
+            "Accept-Language" to "ar,en-US;q=0.9,en;q=0.8",
+            "Upgrade-Insecure-Requests" to "1"
+        )
+        savedCookies?.let { headers["Cookie"] = it }
+        return headers
+    }
+
+    private suspend fun httpGet(url: String, referer: String? = null): NiceResponse {
+        var currentRequestUrl = url
+        var headers = buildHeaders(referer)
+
+        var res = app.get(currentRequestUrl, headers = headers, timeout = 30)
+        if (res.code in listOf(403, 503, 429)) {
+            cfMutex.withLock {
+                val currentCookies = try {
+                    CookieManager.getInstance().getCookie(currentRequestUrl)
+                } catch (_: Exception) {
+                    null
+                }
+                if (!currentCookies.isNullOrBlank() && currentCookies != savedCookies && currentCookies.contains("cf_clearance")) {
+                    savedCookies = currentCookies
+                } else {
+                    val activity = CommonActivity.activity
+                    if (activity != null) {
+                        val solverResult = CloudflareSolver.solve(activity, currentRequestUrl, browserUa)
+                        if (solverResult != null) {
+                            if (!solverResult.cookies.isNullOrEmpty()) {
+                                savedCookies = solverResult.cookies
+                            }
+                            if (solverResult.finalUrl != currentRequestUrl) {
+                                try {
+                                    val newHost = URL(solverResult.finalUrl).host
+                                    if (newHost.contains("blkom", ignoreCase = true)) {
+                                        mainUrl = "https://$newHost"
+                                    }
+                                } catch (_: Exception) {
+                                }
+                                currentRequestUrl = solverResult.finalUrl
+                            }
+                        }
+                    }
+                }
+            }
+            headers = buildHeaders(referer)
+            res = app.get(currentRequestUrl, headers = headers, timeout = 30)
+        }
+        return res
+    }
 
     private fun Element.toSearchResponse(): SearchResponse? {
         val url = selectFirst("div.poster a")?.attr("href")?.let { fixUrl(it) }
@@ -58,7 +119,7 @@ class AnimeBlkom : MainAPI() {
         "$mainUrl/anime-list?states=finished&page=" to "Completed"
     )
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val doc = app.get(request.data + page).document
+        val doc = httpGet(request.data + page).document
         val list = doc.select("div.content-inner")
             .mapNotNull { element ->
                 element.toSearchResponse()
@@ -68,12 +129,12 @@ class AnimeBlkom : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = java.net.URLEncoder.encode(query, "UTF-8")
-        val doc = app.get("$mainUrl/search?query=$q", headers = mapOf("User-Agent" to browserUa)).document
+        val doc = httpGet("$mainUrl/search?query=$q").document
         val items = doc.select("div.content-inner, div.content.ratable")
         return items.mapNotNull { it.toSearchResponse() }
     }
     override suspend fun load(url: String): LoadResponse {
-        val doc = app.get(url).document
+        val doc = httpGet(url).document
 
         val title = doc.select("span h1, h1").first()?.text()?.replace("\\(.*".toRegex(), "")?.trim() ?: ""
         val img = doc.selectFirst("div.poster img")
@@ -133,7 +194,7 @@ class AnimeBlkom : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val doc = app.get(data, headers = mapOf("User-Agent" to browserUa)).document
+        val doc = httpGet(data).document
         var anySuccess = false
         doc.select("div.item a[data-src], .server a[data-src]").forEach { el ->
             val rawSrc = el.attr("data-src").trim()
