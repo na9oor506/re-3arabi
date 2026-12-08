@@ -532,70 +532,282 @@ class AnimePhoenixProvider : MainAPI() {
         } catch (e: Exception) {
             return false
         }
+
+        val vaultPayloads = decodePxVaultWatchSlots(document)
+        val serverPayloads = mutableListOf<JSONObject>()
+
         val serverLinks = document.select("a.server-link")
+        if (vaultPayloads.isNotEmpty()) {
+            serverLinks.forEach { sLink ->
+                val slotKey = sLink.attr("data-k")
+                val obj = if (slotKey.isNotEmpty()) vaultPayloads[slotKey] else null
+                if (obj != null) {
+                    serverPayloads.add(obj)
+                }
+            }
+            if (serverPayloads.isEmpty()) {
+                serverPayloads.addAll(vaultPayloads.values)
+            }
+        }
 
-        serverLinks.forEach { sLink ->
-            val rawData = sLink.attr("data-server")
-            if (rawData.isNotEmpty()) {
-                try {
-                    val decodedBytes = Base64.decode(rawData, Base64.DEFAULT)
-                    val decodedStr = String(decodedBytes, Charsets.UTF_8)
-                    val unquotedJson = URLDecoder.decode(decodedStr, "UTF-8")
-
-                    val serverInfo = JSONObject(unquotedJson)
-                    val name = serverInfo.optString("name", "Phoenix Server")
-                    val linkType = serverInfo.optString("type")
-                    val videoUrl = serverInfo.optString("link")
-
-                    if (videoUrl.isNotEmpty()) {
-                        val finalUrl = if (linkType == "iframe" && videoUrl.contains("<iframe")) {
-                            Jsoup.parse(videoUrl).selectFirst("iframe")?.attr("src") ?: ""
-                        } else {
-                            videoUrl
-                        }
-
-                        if (finalUrl.isNotEmpty()) {
-                            if (finalUrl.contains("drive.google.com", ignoreCase = true)) {
-                                val fileId = """/file/d/([0-9A-Za-z_-]{10,})""".toRegex().find(finalUrl)?.groupValues?.get(1)
-                                    ?: """[?&]id=([0-9A-Za-z_-]{10,})""".toRegex().find(finalUrl)?.groupValues?.get(1)
-
-                                if (!fileId.isNullOrBlank()) {
-                                    val directDriveUrl = "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
-                                    callback.invoke(
-                                        newExtractorLink(
-                                            source = this.name,
-                                            name = "$name (GDrive Direct)",
-                                            url = directDriveUrl,
-                                        ) {
-                                            referer = "https://drive.google.com/"
-                                            quality = Qualities.Unknown.value
-                                        }
-                                    )
-                                } else {
-                                    loadExtractor(finalUrl, subtitleCallback, callback)
-                                }
-                            }
-                            else if (linkType == "direct") {
-                                callback.invoke(
-                                    newExtractorLink(
-                                        this.name,
-                                        name,
-                                        finalUrl,
-                                    ) {
-                                        referer = mainUrl
-                                        quality = Qualities.Unknown.value
-                                    }
-                                )
-                            }
-                            else {
-                                loadExtractor(finalUrl, subtitleCallback, callback)
-                            }
-                        }
+        if (serverPayloads.isEmpty()) {
+            serverLinks.forEach { sLink ->
+                val rawData = sLink.attr("data-server")
+                if (rawData.isNotEmpty()) {
+                    try {
+                        val decodedBytes = Base64.decode(rawData, Base64.DEFAULT)
+                        val decodedStr = String(decodedBytes, Charsets.UTF_8)
+                        val unquotedJson = URLDecoder.decode(decodedStr, "UTF-8")
+                        serverPayloads.add(JSONObject(unquotedJson))
+                    } catch (_: Exception) {
                     }
-                } catch (e: Exception) {
                 }
             }
         }
-        return true
+
+        var emittedAny = false
+        serverPayloads.forEach { serverInfo ->
+            try {
+                val name = serverInfo.optString("name", "Phoenix Server")
+                val linkType = serverInfo.optString("type")
+                val videoUrl = serverInfo.optString("link")
+
+                if (videoUrl.isNotEmpty()) {
+                    val finalUrl = if (linkType == "iframe" && videoUrl.contains("<iframe")) {
+                        Jsoup.parse(videoUrl).selectFirst("iframe")?.attr("src") ?: ""
+                    } else {
+                        videoUrl
+                    }
+
+                    if (finalUrl.isNotEmpty()) {
+                        val guessedQuality = when {
+                            finalUrl.contains("1080") -> Qualities.P1080.value
+                            finalUrl.contains("720") -> Qualities.P720.value
+                            finalUrl.contains("480") -> Qualities.P480.value
+                            else -> Qualities.Unknown.value
+                        }
+                        if (finalUrl.contains("drive.google.com", ignoreCase = true)) {
+                            val fileId = """/file/d/([0-9A-Za-z_-]{10,})""".toRegex().find(finalUrl)?.groupValues?.get(1)
+                                ?: """[?&]id=([0-9A-Za-z_-]{10,})""".toRegex().find(finalUrl)?.groupValues?.get(1)
+
+                            if (!fileId.isNullOrBlank()) {
+                                val directDriveUrl = "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
+                                callback.invoke(
+                                    newExtractorLink(
+                                        source = this.name,
+                                        name = "$name (GDrive Direct)",
+                                        url = directDriveUrl,
+                                    ) {
+                                        this.referer = "https://drive.google.com/"
+                                        this.quality = guessedQuality
+                                    }
+                                )
+                                emittedAny = true
+                            } else {
+                                if (loadExtractor(finalUrl, subtitleCallback, callback)) emittedAny = true
+                            }
+                        } else if (linkType == "direct") {
+                            callback.invoke(
+                                newExtractorLink(
+                                    this.name,
+                                    name,
+                                    finalUrl,
+                                ) {
+                                    this.referer = "$mainUrl/"
+                                    this.quality = guessedQuality
+                                    this.headers = mapOf(
+                                        "User-Agent" to userAgent,
+                                        "Referer" to "$mainUrl/"
+                                    )
+                                }
+                            )
+                            emittedAny = true
+                        } else {
+                            if (loadExtractor(finalUrl, subtitleCallback, callback)) emittedAny = true
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return emittedAny
+    }
+
+    private fun decodePxVaultWatchSlots(document: org.jsoup.nodes.Document): Map<String, JSONObject> {
+        val out = linkedMapOf<String, JSONObject>()
+        val vltEl = document.selectFirst("#px-vlt") ?: return out
+        val vkStyle = document.selectFirst("#px-vk")?.html() ?: document.html()
+        val s1 = vltEl.attr("data-s").trim()
+        val s2 = Regex("""--px-vt\s*:\s*["']([^"']+)["']""").find(vkStyle)?.groupValues?.get(1)?.trim() ?: return out
+        val b64 = vltEl.data().ifBlank { vltEl.text() }.trim()
+        if (s1.isEmpty() || s2.isEmpty() || b64.isEmpty()) return out
+
+        fun b64UrlDecode(s: String): ByteArray? {
+            var clean = s.trim().replace('-', '+').replace('_', '/')
+            if (clean.isEmpty() || clean.length % 4 == 1) return null
+            while (clean.length % 4 != 0) clean += "="
+            return try {
+                Base64.decode(clean, Base64.DEFAULT)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun toUint32Array4(bytes: ByteArray?): IntArray? {
+            if (bytes == null || bytes.size != 16) return null
+            return IntArray(4) { i ->
+                val o = i * 4
+                (bytes[o].toInt() and 0xff) or
+                    ((bytes[o + 1].toInt() and 0xff) shl 8) or
+                    ((bytes[o + 2].toInt() and 0xff) shl 16) or
+                    ((bytes[o + 3].toInt() and 0xff) shl 24)
+            }
+        }
+
+        fun rotl(v: Int, n: Int): Int = (v shl n) or (v ushr (32 - n))
+
+        fun qr(s: IntArray, a: Int, b: Int, c: Int, d: Int) {
+            s[a] = s[a] + s[b]; s[d] = rotl(s[d] xor s[a], 16)
+            s[c] = s[c] + s[d]; s[b] = rotl(s[b] xor s[c], 12)
+            s[a] = s[a] + s[b]; s[d] = rotl(s[d] xor s[a], 8)
+            s[c] = s[c] + s[d]; s[b] = rotl(s[b] xor s[c], 7)
+        }
+
+        fun pm(s: IntArray) {
+            repeat(10) {
+                qr(s, 0, 4, 8, 12); qr(s, 1, 5, 9, 13); qr(s, 2, 6, 10, 14); qr(s, 3, 7, 11, 15)
+                qr(s, 0, 5, 10, 15); qr(s, 1, 6, 11, 12); qr(s, 2, 7, 8, 13); qr(s, 3, 4, 9, 14)
+            }
+        }
+
+        fun kInit(): IntArray {
+            val c = intArrayOf(
+                0x56984134, 0x8ee122eb.toInt(), 0x12d1025b, 0x829bd3de.toInt(),
+                0x49c359d8, 0x8ae717ee.toInt(), 0x15997d96, 0x58d344e1
+            )
+            val m = 0x3c91a753
+            var a = 0x556b1f33 xor 0x25134902
+            val q = (0xdf1f75ad xor 0x41280c14).toInt()
+            val y = (0xd5d1f77d xor 0x17635948).toInt()
+            val z = IntArray(8)
+            for (i in 0 until 8) {
+                var x = (c[i] xor (m xor (i * 0x09172b3d))) xor a
+                x = x + q + ((i + 1) shl 24)
+                x = rotl(x, 13)
+                x = x xor (x ushr 16)
+                a = (a + x) xor y
+                z[i] = x
+            }
+            return z
+        }
+
+        fun st(p1: IntArray, p2: IntArray, p3: IntArray, si: Int, ct: Int, dm: Int): IntArray {
+            return intArrayOf(
+                p3[0], p3[1], p3[2], p3[3],
+                p1[0] xor p3[4], p1[1] xor p3[5], p1[2] xor p3[6], p1[3] xor p3[7],
+                p2[0] xor p3[7], p2[1] xor p3[6], p2[2] xor p3[5], p2[3] xor p3[4],
+                ct, si, dm, ((p1[0] + p2[3]) + si) xor p3[4]
+            )
+        }
+
+        fun bw(init: IntArray): IntArray {
+            val w = init.copyOf()
+            pm(w)
+            for (i in 0 until 16) w[i] = w[i] + init[i]
+            return w
+        }
+
+        val p1 = toUint32Array4(b64UrlDecode(s1)) ?: return out
+        val p2 = toUint32Array4(b64UrlDecode(s2)) ?: return out
+        val raw = b64UrlDecode(b64) ?: return out
+        if (raw.size < 6) return out
+        if (raw[0] != 0x50.toByte() || raw[1] != 0x58.toByte() || raw[2] != 0x56.toByte() || raw[3] != 0x31.toByte()) {
+            return out
+        }
+
+        val p3 = kInit()
+        val dk = 0x68707712 xor 0x23232323
+        val dm = 0x6e626012 xor 0x23232323
+        val cnt = (raw[4].toInt() and 0xff) or ((raw[5].toInt() and 0xff) shl 8)
+        var off = 6
+
+        for (si in 0 until cnt) {
+            if (off + 1 > raw.size) break
+            val il = raw[off++].toInt() and 0xff
+            if (off + il + 9 > raw.size) break
+            val idOff = off
+            val slotId = String(raw, off, il, Charsets.UTF_8)
+            off += il
+            val tb = raw[off++].toInt() and 0xff
+            val el = (raw[off].toInt() and 0xff) or
+                ((raw[off + 1].toInt() and 0xff) shl 8) or
+                ((raw[off + 2].toInt() and 0xff) shl 16) or
+                ((raw[off + 3].toInt() and 0xff) shl 24)
+            off += 4
+            val m32 = (raw[off].toInt() and 0xff) or
+                ((raw[off + 1].toInt() and 0xff) shl 8) or
+                ((raw[off + 2].toInt() and 0xff) shl 16) or
+                ((raw[off + 3].toInt() and 0xff) shl 24)
+            off += 4
+            if (el < 0 || off + el > raw.size) break
+
+            if (tb != 0x77) {
+                off += el
+                continue
+            }
+
+            val pt = ByteArray(el)
+            var ct = 0
+            var p = 0
+            while (p < el) {
+                val ks = bw(st(p1, p2, p3, si, ct++, dk))
+                val cl = minOf(64, el - p)
+                for (q in 0 until cl) {
+                    val keyByte = (ks[q ushr 2] ushr ((q and 3) * 8)) and 0xff
+                    pt[p + q] = ((raw[off + p + q].toInt() and 0xff) xor keyByte).toByte()
+                }
+                p += 64
+            }
+
+            val ms = bw(st(p1, p2, p3, si, 0, dm))
+            val ml = 2 + il + 4 + el + 1
+            val pl = (ml + 31) and 31.inv()
+            val mb = ByteArray(pl)
+            mb[0] = tb.toByte()
+            mb[1] = il.toByte()
+            System.arraycopy(raw, idOff, mb, 2, il)
+            mb[2 + il] = (el and 0xff).toByte()
+            mb[3 + il] = ((el ushr 8) and 0xff).toByte()
+            mb[4 + il] = ((el ushr 16) and 0xff).toByte()
+            mb[5 + il] = ((el ushr 24) and 0xff).toByte()
+            System.arraycopy(pt, 0, mb, 6 + il, el)
+            mb[6 + il + el] = 0x80.toByte()
+
+            var mo = 0
+            while (mo < pl) {
+                for (wi in 0 until 8) {
+                    val wp = mo + wi * 4
+                    val wd = (mb[wp].toInt() and 0xff) or
+                        ((mb[wp + 1].toInt() and 0xff) shl 8) or
+                        ((mb[wp + 2].toInt() and 0xff) shl 16) or
+                        ((mb[wp + 3].toInt() and 0xff) shl 24)
+                    ms[wi] = ms[wi] xor wd
+                }
+                pm(ms)
+                mo += 32
+            }
+            val cm = ms[0] xor ms[4] xor ms[8] xor ms[12]
+            off += el
+            if (cm != m32) continue
+
+            try {
+                val obj = JSONObject(String(pt, Charsets.UTF_8))
+                if (obj.optString("link").isNotBlank()) {
+                    out[slotId] = obj
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return out
     }
 }
