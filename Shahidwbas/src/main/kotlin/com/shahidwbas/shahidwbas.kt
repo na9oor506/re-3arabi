@@ -117,10 +117,9 @@ class ShahidWBasProvider : MainAPI() {
                     if (extractDirectPackedMedia(finalIframeUrl, data, "VipServer", callback)) {
                         anySuccess = true
                     }
-                } else if (lowerUrl.contains("mixdrop") || lowerUrl.contains("mxdrop")) {
-                    if (extractMixdropMedia(finalIframeUrl, data, label, callback)) {
-                        anySuccess = true
-                    }
+                } else if (lowerUrl.contains("mixdrop") || lowerUrl.contains("mxdrop") || lowerUrl.contains("mxcontent")) {
+                    // Protected by Google reCAPTCHA v3 -> returns HTTP 403 without browser token
+                    return@forEach
                 } else if (lowerUrl.contains("byse")) {
                     if (extractByseMedia(finalIframeUrl, label, callback)) {
                         anySuccess = true
@@ -435,51 +434,6 @@ class ShahidWBasProvider : MainAPI() {
             idx = html.indexOf(marker, idx + marker.length)
         }
         return sb.toString()
-    }
-
-    private suspend fun extractMixdropMedia(
-        embedUrl: String,
-        referer: String,
-        label: String,
-        callback: (ExtractorLink) -> Unit
-    ): Boolean {
-        val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        val resp = try {
-            app.get(embedUrl, referer = referer, headers = mapOf("User-Agent" to browserUa))
-        } catch (_: Exception) {
-            return false
-        }
-        val origin = try {
-            val uri = java.net.URI(embedUrl)
-            "${uri.scheme}://${uri.host}"
-        } catch (_: Exception) {
-            try {
-                val uri = java.net.URI(resp.url.ifBlank { embedUrl })
-                "${uri.scheme}://${uri.host}"
-            } catch (_: Exception) {
-                "https://mixdrop.top"
-            }
-        }
-        val combined = unpackAllPacked(resp.text)
-        val wurl = Regex("""MDCore\.wurl\s*=\s*["']([^"']+)["']""").find(combined)?.groupValues?.get(1)?.trim()
-            ?: return false
-        if (wurl.isBlank()) return false
-        val videoUrl = when {
-            wurl.startsWith("//") -> "https:$wurl"
-            wurl.startsWith("http") -> wurl
-            else -> "$origin$wurl"
-        }
-        callback(
-            newExtractorLink(label, "$label [MP4]", videoUrl, ExtractorLinkType.VIDEO) {
-                this.referer = "$origin/"
-                this.quality = Qualities.P720.value
-                this.headers = mapOf(
-                    "User-Agent" to browserUa,
-                    "Referer" to "$origin/"
-                )
-            }
-        )
-        return true
     }
 
     private fun b64UrlDecode(input: String): ByteArray? {
