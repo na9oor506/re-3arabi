@@ -2,10 +2,12 @@ package com.lagradost.cloudstream3.fushaar
 
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.M3u8Helper
 import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.getAndUnpack
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
-import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import org.jsoup.nodes.Element
 
 class FushaarProvider : MainAPI() {
@@ -287,7 +289,9 @@ class FushaarProvider : MainAPI() {
 
         return try {
             val ok = loadExtractor(fixedUrl, referer, subtitleCallback, wrappedCallback)
-            ok || emitted
+            if (ok || emitted) true
+            else if (fixedUrl.contains("/embed-")) extractDirectEmbedSources(fixedUrl, referer, wrappedCallback)
+            else false
         } catch (e: Exception) {
             emitted
         }
@@ -317,14 +321,22 @@ class FushaarProvider : MainAPI() {
                 var src = iframe.attr("src").trim()
                 if (src.startsWith("//")) src = "https:$src"
                 if (!src.startsWith("http") || !seenIframes.add(src)) continue
+                val fixedSrc = fixUrl(src)
+                if (isAlbaplayerUrl(fixedSrc)) continue
+                var pageEmitted = false
                 try {
-                    var pageEmitted = false
-                    val ok = loadExtractor(fixUrl(src), pageReferer, subtitleCallback) {
+                    val ok = loadExtractor(fixedSrc, pageReferer, subtitleCallback) {
                         pageEmitted = true
                         callback(it)
                     }
-                    if (ok || pageEmitted) anyExtracted = true
+                    if (ok || pageEmitted) {
+                        anyExtracted = true
+                        continue
+                    }
                 } catch (_: Exception) {
+                }
+                if (extractDirectEmbedSources(fixedSrc, pageReferer, callback)) {
+                    anyExtracted = true
                 }
             }
         }
@@ -351,5 +363,89 @@ class FushaarProvider : MainAPI() {
         }
 
         return anyExtracted
+    }
+
+    private suspend fun extractDirectEmbedSources(
+        embedUrl: String,
+        referer: String,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val html = try {
+            app.get(embedUrl, referer = referer).text
+        } catch (_: Exception) {
+            return false
+        }
+        val unpacked = try {
+            if (html.contains("eval(function(p,a,c,k,e,d)")) getAndUnpack(html) else ""
+        } catch (_: Exception) {
+            ""
+        }
+        val combined = "$html\n$unpacked"
+        val hostLabel = try {
+            java.net.URI(embedUrl).host.substringBefore(".").replaceFirstChar { it.uppercase() }
+        } catch (_: Exception) {
+            "FushaarServer"
+        }
+
+        val found = mutableListOf<Pair<String, String>>()
+        val seenUrls = mutableSetOf<String>()
+
+        val srcRegex = Regex("""\{[^}]*file\s*:\s*["'](https?://[^"']+)["'](?:[^}]*label\s*:\s*["']([^"']*)["'])?""")
+        for (m in srcRegex.findAll(combined)) {
+            val u = m.groupValues[1].trim()
+            val lbl = m.groupValues[2].trim()
+            if (seenUrls.add(u)) found.add(u to lbl)
+        }
+
+        if (found.isEmpty()) {
+            val mediaRegex = Regex("""https?://[^\s"'<>]+(?:\.m3u8|\.mp4)(?:\?[^\s"'<>]*)?""")
+            for (m in mediaRegex.findAll(combined)) {
+                val u = m.value.trim()
+                if (seenUrls.add(u)) found.add(u to "")
+            }
+        }
+
+        if (found.isEmpty()) return false
+
+        var emitted = false
+        for ((vidUrl, qLabel) in found) {
+            if (vidUrl.contains(".m3u8")) {
+                val m3u8Links = try {
+                    M3u8Helper.generateM3u8(
+                        hostLabel,
+                        vidUrl,
+                        embedUrl,
+                        headers = mapOf("Referer" to embedUrl)
+                    )
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (m3u8Links.isNotEmpty()) {
+                    m3u8Links.forEach {
+                        callback(it)
+                        emitted = true
+                    }
+                } else {
+                    callback(
+                        newExtractorLink(hostLabel, hostLabel, vidUrl, ExtractorLinkType.M3U8) {
+                            this.referer = embedUrl
+                        }
+                    )
+                    emitted = true
+                }
+            } else {
+                val displayName = if (qLabel.isNotBlank()) "$hostLabel ($qLabel)" else hostLabel
+                val qNum = Regex("""(\d{3,4})""").find(qLabel)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: Qualities.Unknown.value
+                callback(
+                    newExtractorLink(hostLabel, displayName, vidUrl, ExtractorLinkType.VIDEO) {
+                        this.referer = embedUrl
+                        this.quality = qNum
+                    }
+                )
+                emitted = true
+            }
+        }
+        return emitted
     }
 }
