@@ -415,8 +415,9 @@ class FushaarProvider : MainAPI() {
         } catch (_: Exception) {
             embedUrl
         }
+        val streamReferer = "$embedOrigin/"
         val streamHeaders = mapOf(
-            "Referer" to embedUrl,
+            "Referer" to streamReferer,
             "Origin" to embedOrigin,
             "User-Agent" to browserUa
         )
@@ -426,21 +427,27 @@ class FushaarProvider : MainAPI() {
                     M3u8Helper.generateM3u8(
                         hostLabel,
                         vidUrl,
-                        embedUrl,
+                        streamReferer,
                         headers = streamHeaders
                     )
                 } catch (_: Exception) {
                     emptyList()
                 }
                 if (m3u8Links.isNotEmpty()) {
-                    m3u8Links.forEach {
-                        callback(it)
+                    m3u8Links.forEach { link ->
+                        callback(
+                            newExtractorLink(link.source, link.name, link.url, link.type) {
+                                this.referer = streamReferer
+                                this.headers = streamHeaders
+                                this.quality = link.quality
+                            }
+                        )
                         emitted = true
                     }
                 } else {
                     callback(
                         newExtractorLink(hostLabel, hostLabel, vidUrl, ExtractorLinkType.M3U8) {
-                            this.referer = embedUrl
+                            this.referer = streamReferer
                             this.headers = streamHeaders
                         }
                     )
