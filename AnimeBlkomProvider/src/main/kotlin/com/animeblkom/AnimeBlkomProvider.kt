@@ -3,12 +3,18 @@ package com.animeblkom
 
 import android.util.Log
 import android.webkit.CookieManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.os.Handler
+import android.os.Looper
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
 import com.lagradost.cloudstream3.network.CloudflareKiller
 import com.lagradost.cloudstream3.network.WebViewResolver
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.resume
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
@@ -54,6 +60,54 @@ class AnimeBlkom : MainAPI() {
         return headers
     }
 
+    private suspend fun diagLoadInWebView(url: String, ua: String) {
+        val ctx = CloudStreamApp.context ?: run {
+            Log.w(name, "DIAG WebView skipped: CloudStreamApp.context is null")
+            return
+        }
+        suspendCancellableCoroutine<Unit> { cont ->
+            Handler(Looper.getMainLooper()).post {
+                val wv = WebView(ctx)
+                wv.settings.javaScriptEnabled = true
+                wv.settings.domStorageEnabled = true
+                wv.settings.userAgentString = ua
+                var done = false
+                val finish = {
+                    if (!done) {
+                        done = true
+                        try { wv.destroy() } catch (_: Exception) {}
+                        if (cont.isActive) cont.resume(Unit)
+                    }
+                }
+                val timer = Handler(Looper.getMainLooper())
+                val timeoutRunnable = Runnable {
+                    Log.w(name, "DIAG WebView timeout (25s) for $url")
+                    finish()
+                }
+                timer.postDelayed(timeoutRunnable, 25_000L)
+
+                wv.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, finishedUrl: String?) {
+                        Log.d(name, "DIAG onPageFinished url=$finishedUrl")
+                        view?.evaluateJavascript(
+                            "(function(){return JSON.stringify({ready:document.readyState,title:document.title,html:(document.documentElement?document.documentElement.outerHTML.slice(0,300):'')});})()"
+                        ) { raw ->
+                            Log.d(name, "DIAG eval=$raw")
+                            val rawCookie = try { CookieManager.getInstance()?.getCookie(url) } catch (_: Exception) { null }
+                            val cookieNames = rawCookie?.split(";")
+                                ?.mapNotNull { it.trim().substringBefore("=").trim().takeIf { k -> k.isNotBlank() } }
+                                ?: emptyList()
+                            Log.d(name, "DIAG cookieNames=${cookieNames.joinToString(",")}")
+                            timer.removeCallbacks(timeoutRunnable)
+                            finish()
+                        }
+                    }
+                }
+                wv.loadUrl(url)
+            }
+        }
+    }
+
     private suspend fun httpGet(url: String, referer: String? = null): NiceResponse {
         var res = app.get(
             url,
@@ -62,33 +116,18 @@ class AnimeBlkom : MainAPI() {
             timeout = 30
         )
         if (res.code in listOf(403, 503)) {
-            Log.d(name, "httpGet $url got ${res.code} server=${res.headers["Server"]}, invoking WebViewResolver")
+            Log.d(name, "httpGet $url got ${res.code} server=${res.headers["Server"]}, invoking diagLoadInWebView")
             cfMutex.withLock {
-                val existingCookie = try { CookieManager.getInstance()?.getCookie(url) } catch (_: Exception) { null }
-                if (existingCookie.isNullOrBlank() || !existingCookie.contains("cf_clearance")) {
-                    try {
-                        WebViewResolver(
-                            interceptUrl = Regex(".^"),
-                            userAgent = null,
-                            useOkhttp = false,
-                            additionalUrls = listOf(Regex("."))
-                        ).resolveUsingWebView(url) {
-                            try {
-                                CookieManager.getInstance()?.getCookie(url)?.contains("cf_clearance") == true
-                            } catch (_: Exception) {
-                                false
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.w(name, "WebViewResolver failed for $url: ${e.message}")
-                    }
-                }
+                val headersUsed = buildHeaders(referer, url)
+                val ua = headersUsed["User-Agent"] ?: browserUa
+                diagLoadInWebView(url, ua)
                 res = app.get(
                     url,
                     headers = buildHeaders(referer, url),
                     interceptor = cfKiller,
                     timeout = 30
                 )
+                Log.d(name, "DIAG retry app.get $url -> code=${res.code} len=${res.text.length}")
             }
         }
         return res
