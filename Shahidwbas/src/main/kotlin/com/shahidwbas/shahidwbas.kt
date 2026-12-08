@@ -449,12 +449,16 @@ class ShahidWBasProvider : MainAPI() {
         } catch (_: Exception) {
             return false
         }
-        val finalEmbedUrl = resp.url.ifBlank { embedUrl }
         val origin = try {
-            val uri = java.net.URI(finalEmbedUrl)
+            val uri = java.net.URI(embedUrl)
             "${uri.scheme}://${uri.host}"
         } catch (_: Exception) {
-            "https://mxdrop.click"
+            try {
+                val uri = java.net.URI(resp.url.ifBlank { embedUrl })
+                "${uri.scheme}://${uri.host}"
+            } catch (_: Exception) {
+                "https://mixdrop.top"
+            }
         }
         val combined = unpackAllPacked(resp.text)
         val wurl = Regex("""MDCore\.wurl\s*=\s*["']([^"']+)["']""").find(combined)?.groupValues?.get(1)?.trim()
