@@ -140,13 +140,36 @@ def probe_plugin(p):
         ms = int((time.perf_counter()-t0)*1000)
         return {**p, "badge": "🟡 يحتاج DPI", "state": "BYPASS", "ms": ms, "note": f"حجب DPI/مهلة ({str(e)[:40]})"}
 
+def load_verified_status():
+    vpath = os.path.join(os.path.dirname(__file__), "verified_status.json")
+    if not os.path.exists(vpath):
+        return {}
+    try:
+        with open(vpath, encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
 def main():
     plugins = extract_plugins()
+    verified = load_verified_status()
     results = []
     with ThreadPoolExecutor(max_workers=14) as ex:
         futs = [ex.submit(probe_plugin, p) for p in plugins]
         for fut in as_completed(futs):
-            results.append(fut.result())
+            res = fut.result()
+            v = verified.get(res["folder"])
+            if isinstance(v, dict):
+                if v.get("state") and res["state"] in ("OK", "BYPASS"):
+                    res["state"] = v["state"]
+                    if v.get("badge"):
+                        res["badge"] = v["badge"]
+                if v.get("note"):
+                    res["note"] = v["note"]
+                if v.get("updated"):
+                    res["note"] = f"{res['note']} (تحديث: {v['updated']})"
+            results.append(res)
 
     order = {"OK": 0, "BYPASS": 1, "DYNAMIC": 2, "REGION": 3, "ERROR": 4, "DEAD": 5, "DISABLED": 6}
     results.sort(key=lambda x: (order.get(x["state"], 9), x["name"].lower()))

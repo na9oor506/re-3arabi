@@ -1,60 +1,60 @@
 # 📊 لوحة حالة الإضافات والمواقع (`na9oor506/re-3arabi`)
 
-**آخر فحص:** `2026-12-08 15:12 UTC` • **إجمالي الإضافات:** `52`
+**آخر فحص:** `2026-12-08 17:44 UTC` • **إجمالي الإضافات:** `52`
 
-- 🟢 **يعمل مباشرة:** 36
-- 🟡 **يعمل بتخطي الحجب (DoH / SmartDPI / Cloudflare):** 9
+- 🟢 **يعمل مباشرة:** 24
+- 🟡 **يعمل بتخطي الحجب (DoH / SmartDPI / Cloudflare):** 21
 - 🟣 **خارج النطاق (شبكات العراق فقط):** 3
 - 🔴 **به خطأ أو منتهي:** 0
 - ⚪ **معطّل (`status = 0`):** 4
 
 | الإضافة | الحالة | النوع | الإصدار | النطاق الحالي | الزمن | الملاحظات |
 |---|---|---|---|---|---|---|
-| **5TV** (`5TV`) | 🟢 يعمل | TvSeries, Movie, AsianDrama | v5 | `https://te19752be.5ivtv.in` | 1764ms | HTTP 200 -> 5tv.rest |
-| **Aflaam** (`Aflaam`) | 🟢 يعمل | TvSeries, Movie | v2 | `https://aflaam.com` | 384ms | HTTP 200 |
-| **Akwam** (`Akwam`) | 🟢 يعمل | TvSeries, Movie | v4 | `https://akwam.ss` | 2122ms | HTTP 200 |
-| **AlooyTv** (`Alooytv`) | 🟢 يعمل | TvSeries, Movie | v4 | `https://fitnur.net/alooytv` | 297ms | HTTP 200 |
-| **Anime4Up** (`Anime4up`) | 🟢 يعمل | TvSeries, Movie, Anime | v4 | `https://w1.anime4up.rest` | 979ms | HTTP 200 -> animee4up.com |
-| **AnimeRift** (`AnimeRift`) | 🟢 API نشط | TvSeries, Anime, Movie | v4 | `https://gateway.kindlewick.xyz/api/v5` | 1183ms | نقطة API نشطة (تستجيب عبر مساراتها الداخلية) |
-| **AnimeWitcher** (`Animewitcher`) | 🟢 يعمل | Anime | v5 | `https://animewitcher.com` | 169ms | HTTP 200 -> www.animewitcher.com |
-| **ArabSeed** (`ArabSeed`) | 🟢 يعمل | Movie, TvSeries | v8 | `https://a.asd.homes` | 999ms | HTTP 200 -> m.myseed.tv |
-| **Asia2TV 2** (`Aia2tv 2`) | 🟢 يعمل | Movie, TvSeries, AsianDrama | v5 | `https://ww1.asia2tv.pw` | 731ms | HTTP 200 |
-| **bristege** (`Bristege`) | 🟢 يعمل | TvSeries, Movie | v7 | `https://brstej.plus` | 1574ms | HTTP 200 -> brstej.plus |
-| **Carateen** (`Carateen`) | 🟢 يعمل | Movie, TvSeries, Anime, Cartoon, Live | v3 | `https://carateen.tv` | 657ms | HTTP 200 |
-| **CimaClub** (`CimaClub`) | 🟢 يعمل | TvSeries, Movie | v3 | `https://cimacub.com` | 966ms | HTTP 200 -> w.cimacub.com |
-| **CimaLight** (`Cimalight`) | 🟢 يعمل | TvSeries, Movie, Anime | v3 | `https://r.cimalight.co` | 231ms | HTTP 200 -> e.cimalight.co |
-| **CimaTn** (`Cimatn`) | 🟢 يعمل | TvSeries, Movie, Drama | v5 | `https://www.cimatn.com` | 305ms | HTTP 200 |
-| **Dima Toon** (`dima-toon`) | 🟢 يعمل | TvSeries, Anime | v2 | `https://www.dima-toon.com` | 779ms | HTTP 200 |
-| **EgyBest** (`EgyBest`) | 🟢 يعمل | Movie, TvSeries | v9 | `https://egybest.la` | 593ms | HTTP 200 |
-| **EgyWatch** (`Egy`) | 🟢 يعمل | TvSeries, Movie, Anime | v5 | `https://rn62mwg.com/egywatchapp/public/api` | 1623ms | HTTP 200 -> eegebest.com |
-| **FASELHD** (`Faselhd`) | 🟢 يعمل | TvSeries, Movie, Anime | v10 | `https://www.faselhd.cc` | 435ms | HTTP 200 |
-| **FullMatchShows** (`Replaymatch`) | 🟢 يعمل | Movie, Others, live | v4 | `https://fullmatchshows.com` | 540ms | HTTP 200 |
-| **Fushaar** (`FushaarProvider`) | 🟢 يعمل | Movie | v22 | `https://u.fushar.video` | 836ms | HTTP 200 -> fushar.online |
-| **LarozaTv** (`LarozaTv`) | 🟢 يعمل | Movie, TvSeries | v3 | `https://laroza1.online` | 1327ms | HTTP 200 -> laroza-tv.store |
-| **LodyNet** (`Lodynet`) | 🟢 يعمل | Movie, TvSeries, AsianDrama | v4 | `https://a3.llodynet.cyou` | 1151ms | HTTP 200 -> lodynet.watch |
-| **MyCima** (`MyCimaProvider`) | 🟢 يعمل | Movie, TvSeries, Anime, AsianDrama | v4 | `https://mycima.tours` | 553ms | HTTP 200 |
-| **Qisat** (`QisatTvProvider`) | 🟢 يعمل | TvSeries, Movie, Anime, Cartoon | v3 | `https://qesset.com` | 755ms | HTTP 200 |
-| **RistoAnime** (`RistoAnimeProvider`) | 🟢 يعمل | Anime, AnimeMovie, OVA | v12 | `https://ristoanime.cc` | 2715ms | HTTP 200 |
-| **Shahid4u** (`Shahid4u`) | 🟢 يعمل | TvSeries, Movie | v6 | `https://shahied-4u.net` | 720ms | HTTP 200 -> shhed4u.net |
-| **SyriaLive** (`Syria-live`) | 🟢 يعمل | TvSeries, Live | v2 | `https://www.syrlive.com` | 110ms | HTTP 200 |
-| **Top Cinema** (`Topcinema`) | 🟢 يعمل | Movie, TvSeries, Anime | v6 | `https://web6.topcinema.fan` | 1331ms | HTTP 200 -> topcinemaa.here |
-| **TUNFLIX BLOG** (`TuniflexBlog`) | 🟢 يعمل | TvSeries, Anime, Movie | v4 | `https://ttunflix.blogspot.com` | 121ms | HTTP 200 |
-| **TVgarden (Famelack)** (`TVgarden`) | 🟢 يعمل | TvSeries, Movie, Live | v3 | `https://famelack.com` | 718ms | HTTP 200 |
-| **Viu** (`Viu`) | 🟢 يعمل | TvSeries, Movie, Drama | v2 | `https://www.viu.com` | 738ms | HTTP 200 -> www.viu.com |
-| **We Cima** (`Wecima`) | 🟢 يعمل | Movie, TvSeries | v6 | `https://wecima.boutique` | 1087ms | HTTP 200 -> wecima.diy |
-| **YouTube** (`Youtube`) | 🟢 يعمل | Movie, TvSeries, Live, Anime, Music, Documentary | v3 | `https://www.youtube.com` | 114ms | HTTP 200 |
-| **عشق 2** (`eseek`) | 🟢 يعمل | TvSeries, Movie | v5 | `https://qesset.net` | 648ms | HTTP 200 |
-| **قرمزي** (`Krmzy`) | 🟢 يعمل | TvSeries, Movie | v3 | `https://krmizi.onl` | 670ms | HTTP 200 |
-| **قصة عشق** (`3isk`) | 🟢 يعمل | TvSeries, Movie | v6 | `https://3iskk.xyz` | 669ms | HTTP 200 |
-| **anime-phoenix** (`Anime-Phoenix`) | 🟡 Cloudflare | TvSeries, Anime, Movie | v2 | `https://anime-phoenix.com` | 230ms | HTTP 403 (Cloudflare) |
-| **Anime3rb** (`Anim3rb`) | 🟡 Cloudflare | TvSeries, Anime | v2 | `https://anime3rb.com` | 170ms | HTTP 403 (Cloudflare) |
-| **AnimeBlkom** (`AnimeBlkomProvider`) | 🟡 Cloudflare | Anime, AnimeMovie, OVA | v4 | `https://animeblkom.net` | 227ms | HTTP 403 (Cloudflare) |
-| **Animerco** (`Animerco`) | 🟡 Cloudflare | Anime, TvSeries, Movie | v7 | `https://jet.animerco.org` | 134ms | HTTP 403 (Cloudflare) |
-| **Elif** (`Elif`) | 🟡 Cloudflare | TvSeries, Anime, Movie | v2 | `https://n.elif.news` | 484ms | HTTP 403 (Cloudflare) |
-| **ShahidWBas** (`Shahidwbas`) | 🟡 Cloudflare | TvSeries, Movie | v6 | `https://w30.shahidwbas.tv` | 248ms | HTTP 403 (Cloudflare) |
-| **TukTukcima** (`TukTukcima`) | 🟡 Cloudflare | TvSeries, Movie | v3 | `https://www.tuktukcinemas.com` | 155ms | HTTP 403 (Cloudflare) |
-| **WitAnime** (`Witanime`) | 🟡 Cloudflare | Anime, TvSeries, Movie | v6 | `https://witanime.site` | 185ms | HTTP 403 (Cloudflare) |
-| **ايجي ديد** (`Egydead`) | 🟡 Cloudflare | Movie, TvSeries, Anime, AsianDrama | v5 | `https://tv11.egydead.live/` | 179ms | HTTP 403 (Cloudflare) |
+| **5TV** (`5TV`) | 🟢 يعمل | TvSeries, Movie, AsianDrama | v5 | `https://te19752be.5ivtv.in` | 3256ms | HTTP 200 -> te55219be.5ivtv.in |
+| **AlooyTv** (`Alooytv`) | 🟢 يعمل | TvSeries, Movie | v4 | `https://fitnur.net/alooytv` | 1420ms | HTTP 200 |
+| **anime-phoenix** (`Anime-Phoenix`) | 🟢 يعمل (مُتحقق) | TvSeries, Anime, Movie | v2 | `https://anime-phoenix.com` | 1266ms | تم إصلاح فك تشفير #px-vlt والتحقق من التشغيل على الهاتف (1080p) (تحديث: 2026-12-08) |
+| **Anime4Up** (`Anime4up`) | 🟢 يعمل | TvSeries, Movie, Anime | v4 | `https://w1.anime4up.rest` | 3673ms | HTTP 200 -> 4l.r46woqy.shop |
+| **AnimeRift** (`AnimeRift`) | 🟢 API نشط | TvSeries, Anime, Movie | v4 | `https://gateway.kindlewick.xyz/api/v5` | 3046ms | نقطة API نشطة (تستجيب عبر مساراتها الداخلية) |
+| **AnimeWitcher** (`Animewitcher`) | 🟢 يعمل | Anime | v5 | `https://animewitcher.com` | 2359ms | HTTP 200 -> www.animewitcher.com |
+| **Asia2TV 2** (`Aia2tv 2`) | 🟢 يعمل | Movie, TvSeries, AsianDrama | v5 | `https://ww1.asia2tv.pw` | 1545ms | HTTP 200 |
+| **CimaTn** (`Cimatn`) | 🟢 يعمل | TvSeries, Movie, Drama | v5 | `https://www.cimatn.com` | 1273ms | HTTP 200 |
+| **Dima Toon** (`dima-toon`) | 🟢 يعمل | TvSeries, Anime | v2 | `https://www.dima-toon.com` | 1049ms | HTTP 200 |
+| **EgyWatch** (`Egy`) | 🟢 يعمل | TvSeries, Movie, Anime | v5 | `https://rn62mwg.com/egywatchapp/public/api` | 2313ms | HTTP 200 -> eegebest.com |
+| **FASELHD** (`Faselhd`) | 🟢 يعمل | TvSeries, Movie, Anime | v10 | `https://www.faselhd.cc` | 2922ms | HTTP 200 -> web12812x.faselhdx.one |
+| **FullMatchShows** (`Replaymatch`) | 🟢 يعمل | Movie, Others, live | v4 | `https://fullmatchshows.com` | 960ms | HTTP 200 |
+| **Fushaar** (`FushaarProvider`) | 🟢 يعمل (مُتحقق) | Movie | v22 | `https://u.fushar.video` | 1033ms | أفلام فقط (تم استبعاد المسلسلات لانتهاء مصادرها) (تحديث: 2026-12-08) |
+| **Qisat** (`QisatTvProvider`) | 🟢 يعمل | TvSeries, Movie, Anime, Cartoon | v3 | `https://qesset.com` | 949ms | HTTP 200 |
+| **RistoAnime** (`RistoAnimeProvider`) | 🟢 يعمل | Anime, AnimeMovie, OVA | v12 | `https://ristoanime.cc` | 968ms | HTTP 200 |
+| **ShahidWBas** (`Shahidwbas`) | 🟢 يعمل (مُتحقق) | TvSeries, Movie | v9 | `https://w30.shahidwbas.tv` | 703ms | تم إصلاح vipserver/packed/hgcloud/bysebuho وترقيم المواسم + استبعاد mixdrop (reCAPTCHA) (تحديث: 2026-12-08) |
+| **Top Cinema** (`Topcinema`) | 🟢 يعمل | Movie, TvSeries, Anime | v6 | `https://web6.topcinema.fan` | 824ms | HTTP 200 |
+| **TukTukcima** (`TukTukcima`) | 🟢 يعمل | TvSeries, Movie | v3 | `https://www.tuktukcinemas.com` | 1630ms | HTTP 200 -> web2.tuktuk-sa.online |
+| **TUNFLIX BLOG** (`TuniflexBlog`) | 🟢 يعمل | TvSeries, Anime, Movie | v4 | `https://ttunflix.blogspot.com` | 887ms | HTTP 200 |
+| **TVgarden (Famelack)** (`TVgarden`) | 🟢 يعمل | TvSeries, Movie, Live | v3 | `https://famelack.com` | 834ms | HTTP 200 |
+| **Viu** (`Viu`) | 🟢 يعمل | TvSeries, Movie, Drama | v2 | `https://www.viu.com` | 1773ms | HTTP 200 -> www.viu.com |
+| **WitAnime** (`Witanime`) | 🟢 يعمل | Anime, TvSeries, Movie | v6 | `https://witanime.site` | 785ms | HTTP 200 |
+| **YouTube** (`Youtube`) | 🟢 يعمل | Movie, TvSeries, Live, Anime, Music, Documentary | v3 | `https://www.youtube.com` | 685ms | HTTP 200 |
+| **قصة عشق** (`3isk`) | 🟢 يعمل | TvSeries, Movie | v6 | `https://3iskk.xyz` | 2380ms | HTTP 200 -> ww4.3ick.club |
+| **Aflaam** (`Aflaam`) | 🟡 يحتاج DPI | TvSeries, Movie | v2 | `https://aflaam.com` | 1123ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **Akwam** (`Akwam`) | 🟡 يحتاج DPI | TvSeries, Movie | v4 | `https://akwam.ss` | 1044ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **Anime3rb** (`Anim3rb`) | 🟡 يحتاج DPI | TvSeries, Anime | v2 | `https://anime3rb.com` | 1121ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **AnimeBlkom** (`AnimeBlkomProvider`) | 🟡 يحتاج DPI | Anime, AnimeMovie, OVA | v4 | `https://animeblkom.net` | 1043ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **Animerco** (`Animerco`) | 🟡 يحتاج DPI | Anime, TvSeries, Movie | v7 | `https://jet.animerco.org` | 989ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **ArabSeed** (`ArabSeed`) | 🟡 يحتاج DPI | Movie, TvSeries | v8 | `https://a.asd.homes` | 1161ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **bristege** (`Bristege`) | 🟡 يحتاج DPI | TvSeries, Movie | v7 | `https://brstej.plus` | 711ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **Carateen** (`Carateen`) | 🟡 يحتاج DPI | Movie, TvSeries, Anime, Cartoon, Live | v3 | `https://carateen.tv` | 795ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **CimaClub** (`CimaClub`) | 🟡 يحتاج DPI | TvSeries, Movie | v3 | `https://cimacub.com` | 886ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **CimaLight** (`Cimalight`) | 🟡 يحتاج DPI | TvSeries, Movie, Anime | v3 | `https://r.cimalight.co` | 949ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **EgyBest** (`EgyBest`) | 🟡 يحتاج DPI | Movie, TvSeries | v9 | `https://egybest.la` | 859ms | HTTP 200 (مُراجع ومؤكد) (تحديث: 2026-12-08) |
+| **Elif** (`Elif`) | 🟡 يحتاج DPI | TvSeries, Anime, Movie | v2 | `https://n.elif.news` | 972ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **LarozaTv** (`LarozaTv`) | 🟡 يحتاج DPI | Movie, TvSeries | v3 | `https://laroza1.online` | 865ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **LodyNet** (`Lodynet`) | 🟡 يحتاج DPI | Movie, TvSeries, AsianDrama | v4 | `https://a3.llodynet.cyou` | 887ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **MyCima** (`MyCimaProvider`) | 🟡 يحتاج DPI | Movie, TvSeries, Anime, AsianDrama | v4 | `https://mycima.tours` | 501ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **Shahid4u** (`Shahid4u`) | 🟡 يحتاج DPI | TvSeries, Movie | v6 | `https://shahied-4u.net` | 1133ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **SyriaLive** (`Syria-live`) | 🟡 يحتاج DPI | TvSeries, Live | v2 | `https://www.syrlive.com` | 1283ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **We Cima** (`Wecima`) | 🟡 يحتاج DPI | Movie, TvSeries | v6 | `https://wecima.boutique` | 895ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **ايجي ديد** (`Egydead`) | 🟡 Cloudflare | Movie, TvSeries, Anime, AsianDrama | v5 | `https://tv11.egydead.live/` | 1399ms | HTTP 403 (Cloudflare) |
+| **عشق 2** (`eseek`) | 🟡 يحتاج DPI | TvSeries, Movie | v5 | `https://qesset.net` | 425ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
+| **قرمزي** (`Krmzy`) | 🟡 يحتاج DPI | TvSeries, Movie | v3 | `https://krmizi.onl` | 948ms | حجب DPI/مهلة (<urlopen error [WinError 10054] An exist) |
 | **cee (\uD83C\uDDEE\uD83C\uDDF6)** (`Cee`) | 🟣 خارج النطاق (العراق) | TvSeries, Movie | v2 | `https://cee.buzz` | - | مخصص لشبكات داخل العراق فقط (مستبعد من التطبيق) |
 | **Shabakaty Cinemana (\uD83C\uDDEE\uD83C\uDDF6)** (`cinemana`) | 🟣 خارج النطاق (العراق) | TvSeries, Movie | v5 | `https://cinemana.shabakaty.cc` | - | مخصص لشبكات داخل العراق فقط (مستبعد من التطبيق) |
 | **Vodu** (`Vodu`) | 🟣 خارج النطاق (العراق) | TvSeries, Movie | v2 | `https://movie.vodu.me` | - | مخصص لشبكات داخل العراق فقط (مستبعد من التطبيق) |

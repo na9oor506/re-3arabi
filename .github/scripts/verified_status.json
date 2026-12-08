@@ -1,0 +1,24 @@
+{
+  "Anime-Phoenix": {
+    "updated": "2026-12-08",
+    "badge": "🟢 يعمل (مُتحقق)",
+    "state": "OK",
+    "note": "تم إصلاح فك تشفير #px-vlt والتحقق من التشغيل على الهاتف (1080p)"
+  },
+  "Shahidwbas": {
+    "updated": "2026-12-08",
+    "badge": "🟢 يعمل (مُتحقق)",
+    "state": "OK",
+    "note": "تم إصلاح vipserver/packed/hgcloud/bysebuho وترقيم المواسم + استبعاد mixdrop (reCAPTCHA)"
+  },
+  "FushaarProvider": {
+    "updated": "2026-12-08",
+    "badge": "🟢 يعمل (مُتحقق)",
+    "state": "OK",
+    "note": "أفلام فقط (تم استبعاد المسلسلات لانتهاء مصادرها)"
+  },
+  "EgyBest": {
+    "updated": "2026-12-08",
+    "note": "HTTP 200 (مُراجع ومؤكد)"
+  }
+}
