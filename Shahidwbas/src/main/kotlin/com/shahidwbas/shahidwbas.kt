@@ -117,6 +117,10 @@ class ShahidWBasProvider : MainAPI() {
                     if (extractDirectPackedMedia(finalIframeUrl, data, "VipServer", callback)) {
                         anySuccess = true
                     }
+                } else if (lowerUrl.contains("mixdrop") || lowerUrl.contains("mxdrop")) {
+                    if (extractMixdropMedia(finalIframeUrl, data, label, callback)) {
+                        anySuccess = true
+                    }
                 } else if (lowerUrl.contains("byse")) {
                     if (extractByseMedia(finalIframeUrl, label, callback)) {
                         anySuccess = true
@@ -171,12 +175,7 @@ class ShahidWBasProvider : MainAPI() {
         }
         val html = resp.text
         val finalEmbedUrl = resp.url.ifBlank { embedUrl }
-        val unpacked = try {
-            if (html.contains("eval(function(p,a,c,k,e,d)")) getAndUnpack(html) else ""
-        } catch (_: Exception) {
-            ""
-        }
-        val combined = "$html\n$unpacked"
+        val combined = unpackAllPacked(html)
 
         val found = mutableListOf<String>()
         val seen = mutableSetOf<String>()
@@ -416,6 +415,67 @@ class ShahidWBasProvider : MainAPI() {
             }
         }
         return emitted
+    }
+
+    private fun unpackAllPacked(html: String): String {
+        val sb = StringBuilder(html)
+        val marker = "eval(function(p,a,c,k,e,"
+        var idx = html.indexOf(marker)
+        var guard = 0
+        while (idx != -1 && guard < 8) {
+            guard++
+            val unpacked = try {
+                JsUnpacker(html.substring(idx)).unpack()
+            } catch (_: Exception) {
+                null
+            }
+            if (!unpacked.isNullOrBlank()) {
+                sb.append('\n').append(unpacked)
+            }
+            idx = html.indexOf(marker, idx + marker.length)
+        }
+        return sb.toString()
+    }
+
+    private suspend fun extractMixdropMedia(
+        embedUrl: String,
+        referer: String,
+        label: String,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        val resp = try {
+            app.get(embedUrl, referer = referer, headers = mapOf("User-Agent" to browserUa))
+        } catch (_: Exception) {
+            return false
+        }
+        val finalEmbedUrl = resp.url.ifBlank { embedUrl }
+        val origin = try {
+            val uri = java.net.URI(finalEmbedUrl)
+            "${uri.scheme}://${uri.host}"
+        } catch (_: Exception) {
+            "https://mxdrop.click"
+        }
+        val combined = unpackAllPacked(resp.text)
+        val wurl = Regex("""MDCore\.wurl\s*=\s*["']([^"']+)["']""").find(combined)?.groupValues?.get(1)?.trim()
+            ?: return false
+        if (wurl.isBlank()) return false
+        val videoUrl = when {
+            wurl.startsWith("//") -> "https:$wurl"
+            wurl.startsWith("http") -> wurl
+            else -> "$origin$wurl"
+        }
+        callback(
+            newExtractorLink(label, "$label [MP4]", videoUrl, ExtractorLinkType.VIDEO) {
+                this.referer = "$origin/"
+                this.quality = Qualities.P720.value
+                this.headers = mapOf(
+                    "User-Agent" to browserUa,
+                    "Referer" to "$origin/"
+                )
+            }
+        )
+        return true
     }
 
     private fun b64UrlDecode(input: String): ByteArray? {
