@@ -370,8 +370,9 @@ class FushaarProvider : MainAPI() {
         referer: String,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
+        val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         val html = try {
-            app.get(embedUrl, referer = referer).text
+            app.get(embedUrl, referer = referer, headers = mapOf("User-Agent" to browserUa)).text
         } catch (_: Exception) {
             return false
         }
@@ -417,7 +418,7 @@ class FushaarProvider : MainAPI() {
         val streamHeaders = mapOf(
             "Referer" to embedUrl,
             "Origin" to embedOrigin,
-            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            "User-Agent" to browserUa
         )
         for ((vidUrl, qLabel) in found) {
             if (vidUrl.contains(".m3u8")) {
