@@ -272,11 +272,84 @@ class FushaarProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        return try {
-            loadExtractor(fixUrl(url), referer, subtitleCallback, callback)
-            true
-        } catch (e: Exception) {
-            false
+        val fixedUrl = fixUrl(url)
+        var emitted = false
+        val wrappedCallback: (ExtractorLink) -> Unit = { link ->
+            emitted = true
+            callback(link)
         }
+
+        if (isAlbaplayerUrl(fixedUrl)) {
+            if (extractAlbaplayer(fixedUrl, referer, subtitleCallback, wrappedCallback)) {
+                return true
+            }
+        }
+
+        return try {
+            val ok = loadExtractor(fixedUrl, referer, subtitleCallback, wrappedCallback)
+            ok || emitted
+        } catch (e: Exception) {
+            emitted
+        }
+    }
+
+    private fun isAlbaplayerUrl(url: String): Boolean {
+        return url.contains("/albaplayer/") ||
+            url.contains("aflamy.pro") ||
+            url.contains("albaplayer.pro") ||
+            url.contains("shadwo.pro") ||
+            url.contains("dazzwo.pro") ||
+            url.contains("dazwo.pro")
+    }
+
+    private suspend fun extractAlbaplayer(
+        url: String,
+        referer: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        var anyExtracted = false
+        val seenIframes = mutableSetOf<String>()
+
+        suspend fun extractPageIframes(pageDoc: org.jsoup.nodes.Document, pageReferer: String) {
+            val iframes = pageDoc.select("iframe#iframe[src], iframe[src]")
+            for (iframe in iframes) {
+                var src = iframe.attr("src").trim()
+                if (src.startsWith("//")) src = "https:$src"
+                if (!src.startsWith("http") || !seenIframes.add(src)) continue
+                try {
+                    var pageEmitted = false
+                    val ok = loadExtractor(fixUrl(src), pageReferer, subtitleCallback) {
+                        pageEmitted = true
+                        callback(it)
+                    }
+                    if (ok || pageEmitted) anyExtracted = true
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        val doc = try {
+            app.get(url, referer = referer).document
+        } catch (_: Exception) {
+            return false
+        }
+
+        extractPageIframes(doc, url)
+
+        val serverUrls = doc.select("ul.aplr-menu a.aplr-link[href]")
+            .mapNotNull { it.attr("href").trim().takeIf { h -> h.startsWith("http") && h != url } }
+            .distinct()
+            .take(8)
+
+        for (servUrl in serverUrls) {
+            try {
+                val servDoc = app.get(servUrl, referer = url).document
+                extractPageIframes(servDoc, servUrl)
+            } catch (_: Exception) {
+            }
+        }
+
+        return anyExtracted
     }
 }
