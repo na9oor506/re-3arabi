@@ -3,6 +3,7 @@ package com.witanime
 import android.net.Uri
 import android.util.Base64
 import android.util.Log
+import android.webkit.CookieManager
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
@@ -11,6 +12,7 @@ import com.lagradost.cloudstream3.utils.AppUtils
 import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.JsUnpacker
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.getQualityFromName
 import com.lagradost.cloudstream3.utils.loadExtractor
@@ -43,6 +45,154 @@ class GoogleDriveExtractor : ExtractorApi() {
     override val mainUrl = "https://drive.google.com"
     override val requiresReferer = false
 
+    private val driveUa =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    private suspend fun verifyDirectVideoUrl(candidateUrl: String): Boolean {
+        return try {
+            val resp = app.get(
+                candidateUrl,
+                headers = mapOf(
+                    "User-Agent" to driveUa,
+                    "Referer" to "https://drive.google.com/",
+                    "Range" to "bytes=0-1023"
+                ),
+                timeout = 15
+            )
+            val ct = resp.headers["Content-Type"]?.lowercase().orEmpty()
+            (resp.code == 200 || resp.code == 206) && !ct.contains("text/html")
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private suspend fun tryResolveDirectDownload(fileId: String): String? {
+        val initialUrl = "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
+        return try {
+            val resp = app.get(
+                initialUrl,
+                headers = mapOf(
+                    "User-Agent" to driveUa,
+                    "Referer" to "https://drive.google.com/",
+                    "Range" to "bytes=0-1023"
+                ),
+                timeout = 15
+            )
+            val ct = resp.headers["Content-Type"]?.lowercase().orEmpty()
+            if ((resp.code == 200 || resp.code == 206) && !ct.contains("text/html")) {
+                return initialUrl
+            }
+            val html = resp.text
+            if (html.contains("Quota exceeded", ignoreCase = true)) {
+                Log.w("GoogleDriveExtractor", "Direct download quota exceeded for $fileId")
+                return null
+            }
+            val doc = Jsoup.parse(html)
+            val form = doc.selectFirst("form#download-form") ?: return null
+            val action = form.attr("action").ifBlank { "https://drive.usercontent.google.com/download" }
+            val params = form.select("input[name]")
+                .mapNotNull { el ->
+                    val k = el.attr("name")
+                    val v = el.attr("value")
+                    if (k.isNotBlank()) "${Uri.encode(k)}=${Uri.encode(v)}" else null
+                }
+                .joinToString("&")
+            if (params.isBlank()) return null
+            val confirmedUrl = if (action.contains("?")) "$action&$params" else "$action?$params"
+            if (verifyDirectVideoUrl(confirmedUrl)) confirmedUrl else null
+        } catch (e: Exception) {
+            Log.w("GoogleDriveExtractor", "Direct download check failed for $fileId: ${e.message}")
+            null
+        }
+    }
+
+    private fun buildSapisidAuthHeader(cookieHeader: String, origin: String): String? {
+        val sapisid = cookieHeader.split(";")
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("SAPISID=") || it.startsWith("__Secure-3PAPISID=") }
+            ?.substringAfter("=")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val ts = System.currentTimeMillis() / 1000L
+        val digest = MessageDigest.getInstance("SHA-1")
+            .digest("$ts $sapisid $origin".toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return "SAPISIDHASH ${ts}_${digest}"
+    }
+
+    private suspend fun tryWorkspaceVideoPlayback(
+        fileId: String,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val apiUrl =
+            "https://workspacevideo-pa.clients6.google.com/v1/drive/media/$fileId/playback?auditContext=forDisplay&key=AIzaSyDVQw45DwoYh632gvsP5vPDqEKvb-Ywnb8"
+        val headers = mutableMapOf(
+            "User-Agent" to driveUa,
+            "Origin" to "https://drive.google.com",
+            "Referer" to "https://drive.google.com/",
+            "X-Requested-With" to "XMLHttpRequest",
+            "Accept" to "*/*"
+        )
+        val cookies = try {
+            CookieManager.getInstance()?.getCookie("https://drive.google.com")
+        } catch (_: Exception) {
+            null
+        }
+        if (!cookies.isNullOrBlank()) {
+            headers["Cookie"] = cookies
+            buildSapisidAuthHeader(cookies, "https://drive.google.com")?.let { auth ->
+                headers["Authorization"] = auth
+                headers["X-Goog-AuthUser"] = "0"
+            }
+        }
+        return try {
+            val resp = app.get(apiUrl, headers = headers, timeout = 15)
+            if (resp.code != 200) {
+                Log.w("GoogleDriveExtractor", "workspacevideo-pa returned ${resp.code} for $fileId")
+                return false
+            }
+            val root = JSONObject(resp.text)
+            val serialized = root.optJSONObject("mediaStreamingData")
+                ?.optString("serializedHouseBrandPlayerResponse")
+                .orEmpty()
+            if (serialized.isBlank()) return false
+            val playerResp = JSONObject(serialized)
+            val formats = playerResp.optJSONObject("streamingData")?.optJSONArray("formats") ?: return false
+            var emitted = false
+            for (i in 0 until formats.length()) {
+                val fmt = formats.optJSONObject(i) ?: continue
+                val streamUrl = fmt.optString("url")
+                if (streamUrl.isBlank()) continue
+                val itag = fmt.optInt("itag")
+                val qLabel = fmt.optString("qualityLabel")
+                val quality = when {
+                    qLabel.contains("1080") || itag == 37 -> Qualities.P1080.value
+                    qLabel.contains("720") || itag == 22 -> Qualities.P720.value
+                    qLabel.contains("480") || itag == 59 -> Qualities.P480.value
+                    else -> Qualities.P360.value
+                }
+                callback.invoke(
+                    newExtractorLink(
+                        source = this.name,
+                        name = "${this.name} (${qLabel.ifBlank { "Stream" }})",
+                        url = streamUrl,
+                        type = ExtractorLinkType.VIDEO
+                    ) {
+                        this.referer = "https://drive.google.com/"
+                        this.quality = quality
+                        this.headers = mapOf("User-Agent" to driveUa)
+                    }
+                )
+                emitted = true
+            }
+            emitted
+        } catch (e: Exception) {
+            Log.w("GoogleDriveExtractor", "workspacevideo-pa failed for $fileId: ${e.message}")
+            false
+        }
+    }
+
     override suspend fun getUrl(
         url: String,
         referer: String?,
@@ -50,20 +200,93 @@ class GoogleDriveExtractor : ExtractorApi() {
         callback: (ExtractorLink) -> Unit
     ) {
         val fileId = Regex("""(?:/file/d/|[?&]id=)([0-9A-Za-z_-]{15,})""").find(url)?.groupValues?.get(1) ?: return
-        val directUrl = "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
-
-        callback.invoke(
-            newExtractorLink(
-                source = this.name,
-                name = "${this.name} (Direct)",
-                url = directUrl,
-                type = ExtractorLinkType.VIDEO
-            ) {
-                this.referer = "https://drive.google.com/"
-                this.quality = Qualities.P1080.value
-            }
-        )
+        val directUrl = tryResolveDirectDownload(fileId)
+        if (!directUrl.isNullOrBlank()) {
+            callback.invoke(
+                newExtractorLink(
+                    source = this.name,
+                    name = "${this.name} (Direct)",
+                    url = directUrl,
+                    type = ExtractorLinkType.VIDEO
+                ) {
+                    this.referer = "https://drive.google.com/"
+                    this.quality = Qualities.P1080.value
+                    this.headers = mapOf("User-Agent" to driveUa)
+                }
+            )
+            return
+        }
+        tryWorkspaceVideoPlayback(fileId, callback)
     }
+}
+
+open class HgCloudExtractor : ExtractorApi() {
+    override val name = "HgCloud"
+    override val mainUrl = "https://hgcloud.to"
+    override val requiresReferer = true
+
+    override suspend fun getUrl(
+        url: String,
+        referer: String?,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val targetUrl = try {
+            val u = java.net.URI(url)
+            val q = u.rawQuery?.let { "?$it" } ?: ""
+            "https://vibuxer.com${u.rawPath}$q"
+        } catch (_: Exception) {
+            url.replace("hgcloud.to", "vibuxer.com")
+        }
+        val html = try {
+            app.get(targetUrl, referer = referer ?: mainUrl, timeout = 15).text
+        } catch (e: Exception) {
+            Log.w("HgCloudExtractor", "Failed $targetUrl: ${e.message}")
+            return
+        }
+        val sources = mutableListOf<String>()
+        Regex("""eval\(function\(p,a,c,k,e,d\).*?\)\)""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(html)
+            .forEach { m ->
+                val unpacked = JsUnpacker(m.value).unpack().orEmpty()
+                sources.add(unpacked)
+            }
+        sources.add(html)
+        val baseHost = "https://vibuxer.com"
+        val emitted = HashSet<String>()
+        for (chunk in sources) {
+            Regex("""(?:file|src)\s*:\s*['"]([^'"]+\.(?:m3u8|mp4|txt)[^'"]*)['"]|['"](https?://[^'"]+\.(?:m3u8|mp4)[^'"]*)['"]""")
+                .findAll(chunk)
+                .forEach { m ->
+                    val raw = (m.groupValues[1].ifBlank { m.groupValues[2] }).replace("\\/", "/").trim()
+                    if (raw.isBlank() || raw.contains("favicon")) return@forEach
+                    val absUrl = when {
+                        raw.startsWith("http") -> raw
+                        raw.startsWith("//") -> "https:$raw"
+                        raw.startsWith("/") -> "$baseHost$raw"
+                        else -> "$baseHost/$raw"
+                    }
+                    if (!emitted.add(absUrl)) return@forEach
+                    val isHls = absUrl.contains(".m3u8") || absUrl.contains("master.txt")
+                    callback.invoke(
+                        newExtractorLink(
+                            source = this.name,
+                            name = this.name,
+                            url = absUrl,
+                            type = if (isHls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
+                        ) {
+                            this.referer = "$baseHost/"
+                            this.quality = Qualities.P1080.value
+                        }
+                    )
+                }
+        }
+    }
+}
+
+class VibuxerExtractor : HgCloudExtractor() {
+    override val name = "Vibuxer"
+    override val mainUrl = "https://vibuxer.com"
 }
 class MegaExtractor : ExtractorApi() {
     override val name: String = "Mega"

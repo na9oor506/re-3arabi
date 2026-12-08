@@ -16,6 +16,8 @@ class WitAnimePlugin : Plugin() {
         registerExtractorAPI(MailruExtractor())
         registerExtractorAPI(FourSharedExtractor())
         registerExtractorAPI(YonaPlayExtractor()) 
-        registerExtractorAPI(GoogleDriveExtractor()) 
+        registerExtractorAPI(GoogleDriveExtractor())
+        registerExtractorAPI(HgCloudExtractor())
+        registerExtractorAPI(VibuxerExtractor())
     }
 }
