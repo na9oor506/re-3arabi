@@ -1,9 +1,14 @@
 package com.shahidwbas
 
+import android.util.Base64
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
+import org.json.JSONObject
 import org.jsoup.nodes.Element
 import org.jsoup.Jsoup
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 class ShahidWBasProvider : MainAPI() {
     override var name = "ShahidWBas"
@@ -105,8 +110,15 @@ class ShahidWBasProvider : MainAPI() {
                 val iframeSrc = Jsoup.parseBodyFragment(embedHtml).selectFirst("iframe")?.attr("src") ?: return@forEach
                 val finalIframeUrl = fixUrl(iframeSrc)
 
-                if (finalIframeUrl.contains("liiivideo.com")) {
+                val lowerUrl = finalIframeUrl.lowercase()
+                val label = serverName.ifBlank { "ShahidWBas" }
+
+                if (lowerUrl.contains("liiivideo.com")) {
                     if (extractDirectPackedMedia(finalIframeUrl, data, "VipServer", callback)) {
+                        anySuccess = true
+                    }
+                } else if (lowerUrl.contains("byse")) {
+                    if (extractByseMedia(finalIframeUrl, label, callback)) {
                         anySuccess = true
                     }
                 } else {
@@ -120,8 +132,24 @@ class ShahidWBasProvider : MainAPI() {
                     }
                     if (emitted) {
                         anySuccess = true
-                    } else if (extractDirectPackedMedia(finalIframeUrl, data, serverName.ifBlank { "ShahidWBas" }, callback)) {
+                    } else if (extractDirectPackedMedia(finalIframeUrl, data, label, callback)) {
                         anySuccess = true
+                    } else if (
+                        lowerUrl.contains("hgcloud") ||
+                        lowerUrl.contains("hglink") ||
+                        lowerUrl.contains("dhcplay") ||
+                        lowerUrl.contains("streamhg")
+                    ) {
+                        val vibuxerUrl = try {
+                            val u = java.net.URI(finalIframeUrl)
+                            val q = if (!u.rawQuery.isNullOrBlank()) "?${u.rawQuery}" else ""
+                            "https://vibuxer.com${u.rawPath}$q"
+                        } catch (_: Exception) {
+                            ""
+                        }
+                        if (vibuxerUrl.isNotBlank() && extractDirectPackedMedia(vibuxerUrl, finalIframeUrl, label, callback)) {
+                            anySuccess = true
+                        }
                     }
                 }
             }
@@ -136,11 +164,13 @@ class ShahidWBasProvider : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        val html = try {
-            app.get(embedUrl, referer = referer, headers = mapOf("User-Agent" to browserUa)).text
+        val resp = try {
+            app.get(embedUrl, referer = referer, headers = mapOf("User-Agent" to browserUa))
         } catch (_: Exception) {
             return false
         }
+        val html = resp.text
+        val finalEmbedUrl = resp.url.ifBlank { embedUrl }
         val unpacked = try {
             if (html.contains("eval(function(p,a,c,k,e,d)")) getAndUnpack(html) else ""
         } catch (_: Exception) {
@@ -162,13 +192,21 @@ class ShahidWBasProvider : MainAPI() {
                 if (seen.add(u)) found.add(u)
             }
         }
+        if (found.isEmpty()) {
+            val wurlRegex = Regex("""MDCore\.wurl\s*=\s*["']((?:https?:)?//[^"']+)["']""")
+            for (m in wurlRegex.findAll(combined)) {
+                val raw = m.groupValues[1].trim()
+                val u = if (raw.startsWith("//")) "https:$raw" else raw
+                if (seen.add(u)) found.add(u)
+            }
+        }
         if (found.isEmpty()) return false
 
         val origin = try {
-            val uri = java.net.URI(embedUrl)
+            val uri = java.net.URI(finalEmbedUrl)
             "${uri.scheme}://${uri.host}"
         } catch (_: Exception) {
-            embedUrl
+            finalEmbedUrl
         }
         val streamReferer = "$origin/"
         val streamHeaders = mapOf(
@@ -249,5 +287,145 @@ class ShahidWBasProvider : MainAPI() {
             if (norm.contains(word)) return num
         }
         return fallback
+    }
+
+    private suspend fun extractByseMedia(
+        embedUrl: String,
+        label: String,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        val origin = try {
+            val uri = java.net.URI(embedUrl)
+            "${uri.scheme}://${uri.host}"
+        } catch (_: Exception) {
+            return false
+        }
+        val code = Regex("""/(?:e|d|v)/([A-Za-z0-9_-]+)""").find(embedUrl)?.groupValues?.get(1) ?: return false
+        val body = try {
+            app.get(
+                "$origin/api/videos/$code",
+                referer = "$origin/",
+                headers = mapOf(
+                    "User-Agent" to browserUa,
+                    "Accept" to "application/json, text/plain, */*"
+                )
+            ).text
+        } catch (_: Exception) {
+            return false
+        }
+
+        val playback = try {
+            JSONObject(body).optJSONObject("playback")
+        } catch (_: Exception) {
+            null
+        } ?: return false
+
+        val keyParts = playback.optJSONArray("key_parts") ?: return false
+        val version = playback.optInt("version", 1)
+        val iv = b64UrlDecode(playback.optString("iv")) ?: return false
+        val payload = b64UrlDecode(playback.optString("payload")) ?: return false
+        val parts = (0 until keyParts.length()).map { keyParts.optString(it) }.filter { it.isNotEmpty() }
+
+        val candidateKeys = ArrayList<ByteArray>()
+        fun addPair(a: Int, b: Int) {
+            if (a !in 1..parts.size || b !in 1..parts.size) return
+            val pa = b64UrlDecode(parts[a - 1]) ?: return
+            val pb = b64UrlDecode(parts[b - 1]) ?: return
+            candidateKeys.add(pa + pb)
+        }
+        if (version in 1..30) addPair(version, 31 - version)
+        addPair(1, 2)
+        for (i in 1..30) addPair(i, 31 - i)
+
+        var decryptedJson: String? = null
+        for (k in candidateKeys) {
+            if (k.size != 16 && k.size != 24 && k.size != 32) continue
+            val dec = try {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, iv))
+                String(cipher.doFinal(payload), Charsets.UTF_8)
+            } catch (_: Exception) {
+                null
+            }
+            if (dec != null && dec.contains("sources")) {
+                decryptedJson = dec
+                break
+            }
+        }
+        val decObj = try {
+            if (decryptedJson != null) JSONObject(decryptedJson) else null
+        } catch (_: Exception) {
+            null
+        } ?: return false
+
+        val sources = decObj.optJSONArray("sources") ?: return false
+        val streamReferer = "$origin/"
+        val streamHeaders = mapOf(
+            "User-Agent" to browserUa,
+            "Referer" to streamReferer,
+            "Origin" to origin
+        )
+
+        var emitted = false
+        for (i in 0 until sources.length()) {
+            val s = sources.optJSONObject(i) ?: continue
+            val rawUrl = s.optString("url").ifBlank { s.optString("file") }.trim()
+            if (rawUrl.isEmpty()) continue
+            val fileUrl = when {
+                rawUrl.startsWith("//") -> "https:$rawUrl"
+                rawUrl.startsWith("/") -> "$origin$rawUrl"
+                else -> rawUrl
+            }
+            val qLabel = s.optString("label").ifBlank { s.optString("quality") }
+            val linkName = if (qLabel.isNotBlank()) "$label ($qLabel)" else label
+            if (fileUrl.contains(".m3u8") || s.optString("type").contains("mpegURL", ignoreCase = true)) {
+                val m3u8Links = try {
+                    M3u8Helper.generateM3u8(label, fileUrl, streamReferer, headers = streamHeaders)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (m3u8Links.isNotEmpty()) {
+                    m3u8Links.forEach { link ->
+                        callback(
+                            newExtractorLink(link.source, link.name, link.url, link.type) {
+                                this.referer = streamReferer
+                                this.headers = streamHeaders
+                                this.quality = link.quality
+                            }
+                        )
+                        emitted = true
+                    }
+                } else {
+                    callback(
+                        newExtractorLink(label, linkName, fileUrl, ExtractorLinkType.M3U8) {
+                            this.referer = streamReferer
+                            this.headers = streamHeaders
+                        }
+                    )
+                    emitted = true
+                }
+            } else {
+                callback(
+                    newExtractorLink(label, linkName, fileUrl, ExtractorLinkType.VIDEO) {
+                        this.referer = streamReferer
+                        this.headers = streamHeaders
+                    }
+                )
+                emitted = true
+            }
+        }
+        return emitted
+    }
+
+    private fun b64UrlDecode(input: String): ByteArray? {
+        if (input.isBlank()) return null
+        return try {
+            val pad = (4 - input.length % 4) % 4
+            val padded = input.replace('-', '+').replace('_', '/') + "=".repeat(pad)
+            Base64.decode(padded, Base64.DEFAULT)
+        } catch (_: Exception) {
+            null
+        }
     }
 }
