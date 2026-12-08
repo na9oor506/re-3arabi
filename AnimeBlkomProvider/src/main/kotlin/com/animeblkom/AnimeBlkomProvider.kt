@@ -160,7 +160,10 @@ class AnimeBlkom : MainAPI() {
             ?.ifBlank { slug.replace('-', ' ') }
             ?: slug.replace('-', ' ')
         val img = doc.selectFirst("div.poster img")
-        val rawPoster = img?.attr("data-original")?.ifBlank { img.attr("src") } ?: ""
+        val rawPoster = img?.attr("data-original")?.ifBlank { img.attr("src") }
+            ?.ifBlank { doc.selectFirst("meta[property=og:image]")?.attr("content") }
+            ?: doc.selectFirst("meta[property=og:image]")?.attr("content")
+            ?: ""
         val poster = if (rawPoster.isNotBlank()) fixUrl(rawPoster) else null
 
         if (isMovie) {
@@ -169,7 +172,7 @@ class AnimeBlkom : MainAPI() {
             }
         }
 
-        val episodes = doc.select("div.episodes-links div.episode-link a[href]").mapNotNull { a ->
+        val episodes = doc.select(".episodes-links .episode-link a[href]").mapNotNull { a ->
             val epHref = a.attr("href").trim()
             if (epHref.isBlank()) return@mapNotNull null
             val absEpUrl = fixUrl(epHref)
