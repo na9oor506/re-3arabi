@@ -95,6 +95,7 @@ class ShahidWBasProvider : MainAPI() {
     ): Boolean {
         val referer = data.replace("play.php", "watch.php")
         val document = app.get(data, referer = referer).document
+        var anySuccess = false
 
         document.select("ul.list_servers li").forEach { li ->
             val serverName = li.select("strong").text().trim()
@@ -105,42 +106,115 @@ class ShahidWBasProvider : MainAPI() {
                 val finalIframeUrl = fixUrl(iframeSrc)
 
                 if (finalIframeUrl.contains("liiivideo.com")) {
-                    try {
-                        val iframePage = app.get(finalIframeUrl, referer = data).text
-                        val masterM3u8 = Regex("""file\s*:\s*"(.*?)"""").find(iframePage)?.groupValues?.get(1)
-
-                        if (masterM3u8 != null) {
-                            val m3u8Content = app.get(masterM3u8, referer = finalIframeUrl).text
-                            val lines = m3u8Content.split("\n")
-                            var currentRes = ""
-
-                            lines.forEach { line ->
-                                if (line.contains("RESOLUTION=")) {
-                                    currentRes = line.substringAfter("RESOLUTION=").substringAfter("x").substringBefore(",")
-                                } else if (line.contains(".m3u8")) {
-                                    val absoluteUrl = if (line.startsWith("http")) line
-                                    else masterM3u8.substringBeforeLast("/") + "/" + line
-
-                                    callback.invoke(
-                                        newExtractorLink(
-                                            name = "VipServer $currentRes" + "p",
-                                            source = "VipServer",
-                                            url = absoluteUrl,
-                                        ) {
-                                            this.referer = finalIframeUrl
-                                            quality =
-                                                currentRes.toIntOrNull() ?: Qualities.Unknown.value
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {}
+                    if (extractDirectPackedMedia(finalIframeUrl, data, "VipServer", callback)) {
+                        anySuccess = true
+                    }
                 } else {
-                    loadExtractor(finalIframeUrl, data, subtitleCallback, callback)
+                    var emitted = false
+                    try {
+                        loadExtractor(finalIframeUrl, data, subtitleCallback) { link ->
+                            emitted = true
+                            callback(link)
+                        }
+                    } catch (_: Exception) {
+                    }
+                    if (emitted) {
+                        anySuccess = true
+                    } else if (extractDirectPackedMedia(finalIframeUrl, data, serverName.ifBlank { "ShahidWBas" }, callback)) {
+                        anySuccess = true
+                    }
                 }
             }
         }
-        return true
+        return anySuccess
+    }
+
+    private suspend fun extractDirectPackedMedia(
+        embedUrl: String,
+        referer: String,
+        label: String,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        val html = try {
+            app.get(embedUrl, referer = referer, headers = mapOf("User-Agent" to browserUa)).text
+        } catch (_: Exception) {
+            return false
+        }
+        val unpacked = try {
+            if (html.contains("eval(function(p,a,c,k,e,d)")) getAndUnpack(html) else ""
+        } catch (_: Exception) {
+            ""
+        }
+        val combined = "$html\n$unpacked"
+
+        val found = mutableListOf<String>()
+        val seen = mutableSetOf<String>()
+        val fileRegex = Regex("""file\s*:\s*["'](https?://[^"']+(?:\.m3u8|\.mp4)[^"']*)["']""")
+        for (m in fileRegex.findAll(combined)) {
+            val u = m.groupValues[1].trim()
+            if (seen.add(u)) found.add(u)
+        }
+        if (found.isEmpty()) {
+            val mediaRegex = Regex("""https?://[^\s"'<>]+(?:\.m3u8|\.mp4)(?:\?[^\s"'<>]*)?""")
+            for (m in mediaRegex.findAll(combined)) {
+                val u = m.value.trim()
+                if (seen.add(u)) found.add(u)
+            }
+        }
+        if (found.isEmpty()) return false
+
+        val origin = try {
+            val uri = java.net.URI(embedUrl)
+            "${uri.scheme}://${uri.host}"
+        } catch (_: Exception) {
+            embedUrl
+        }
+        val streamReferer = "$origin/"
+        val streamHeaders = mapOf(
+            "Referer" to streamReferer,
+            "Origin" to origin,
+            "User-Agent" to browserUa
+        )
+
+        var emitted = false
+        for (vidUrl in found) {
+            if (vidUrl.contains(".m3u8")) {
+                val m3u8Links = try {
+                    M3u8Helper.generateM3u8(label, vidUrl, streamReferer, headers = streamHeaders)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (m3u8Links.isNotEmpty()) {
+                    m3u8Links.forEach { link ->
+                        callback(
+                            newExtractorLink(link.source, link.name, link.url, link.type) {
+                                this.referer = streamReferer
+                                this.headers = streamHeaders
+                                this.quality = link.quality
+                            }
+                        )
+                        emitted = true
+                    }
+                } else {
+                    callback(
+                        newExtractorLink(label, label, vidUrl, ExtractorLinkType.M3U8) {
+                            this.referer = streamReferer
+                            this.headers = streamHeaders
+                        }
+                    )
+                    emitted = true
+                }
+            } else {
+                callback(
+                    newExtractorLink(label, label, vidUrl, ExtractorLinkType.VIDEO) {
+                        this.referer = streamReferer
+                        this.headers = streamHeaders
+                    }
+                )
+                emitted = true
+            }
+        }
+        return emitted
     }
 }
