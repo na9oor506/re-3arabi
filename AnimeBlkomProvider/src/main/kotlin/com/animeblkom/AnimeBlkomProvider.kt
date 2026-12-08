@@ -3,24 +3,28 @@ package com.animeblkom
 
 import android.util.Log
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
 import com.lagradost.cloudstream3.network.CloudflareKiller
-import com.lagradost.cloudstream3.network.WebViewResolver
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
-import com.lagradost.nicehttp.NiceResponse
 import org.jsoup.nodes.Element
 
 class AnimeBlkom : MainAPI() {
@@ -60,46 +64,68 @@ class AnimeBlkom : MainAPI() {
         return headers
     }
 
-    private suspend fun diagLoadInWebView(url: String, ua: String) {
-        val ctx = CloudStreamApp.context ?: run {
-            Log.w(name, "DIAG WebView skipped: CloudStreamApp.context is null")
-            return
-        }
-        suspendCancellableCoroutine<Unit> { cont ->
+    private suspend fun loadHtmlInWebView(url: String, ua: String): String? {
+        val ctx = CloudStreamApp.context ?: return null
+        return suspendCancellableCoroutine { cont ->
             Handler(Looper.getMainLooper()).post {
                 val wv = WebView(ctx)
                 wv.settings.javaScriptEnabled = true
                 wv.settings.domStorageEnabled = true
                 wv.settings.userAgentString = ua
                 var done = false
-                val finish = {
+                val finish: (String?) -> Unit = { html ->
                     if (!done) {
                         done = true
                         try { wv.destroy() } catch (_: Exception) {}
-                        if (cont.isActive) cont.resume(Unit)
+                        if (cont.isActive) cont.resume(html)
                     }
                 }
                 val timer = Handler(Looper.getMainLooper())
                 val timeoutRunnable = Runnable {
-                    Log.w(name, "DIAG WebView timeout (25s) for $url")
-                    finish()
+                    Log.w(name, "WebView timeout (25s) for $url")
+                    finish(null)
                 }
                 timer.postDelayed(timeoutRunnable, 25_000L)
 
                 wv.webViewClient = object : WebViewClient() {
+                    override fun onReceivedError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: WebResourceError?
+                    ) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request?.isForMainFrame == true) {
+                            Log.e(name, "WebView error code=${error?.errorCode} desc=${error?.description} url=${request.url}")
+                        }
+                    }
+
                     override fun onPageFinished(view: WebView?, finishedUrl: String?) {
-                        Log.d(name, "DIAG onPageFinished url=$finishedUrl")
                         view?.evaluateJavascript(
-                            "(function(){return JSON.stringify({ready:document.readyState,title:document.title,html:(document.documentElement?document.documentElement.outerHTML.slice(0,300):'')});})()"
+                            "(function(){var h=document.documentElement?document.documentElement.outerHTML:'';return JSON.stringify({title:document.title,len:h.length,full:h});})()"
                         ) { raw ->
-                            Log.d(name, "DIAG eval=$raw")
-                            val rawCookie = try { CookieManager.getInstance()?.getCookie(url) } catch (_: Exception) { null }
-                            val cookieNames = rawCookie?.split(";")
-                                ?.mapNotNull { it.trim().substringBefore("=").trim().takeIf { k -> k.isNotBlank() } }
-                                ?: emptyList()
-                            Log.d(name, "DIAG cookieNames=${cookieNames.joinToString(",")}")
-                            timer.removeCallbacks(timeoutRunnable)
-                            finish()
+                            val unescaped = try {
+                                org.json.JSONTokener(raw).nextValue()?.toString() ?: ""
+                            } catch (_: Exception) {
+                                ""
+                            }
+                            val obj = try { org.json.JSONObject(unescaped) } catch (_: Exception) { null }
+                            val title = obj?.optString("title").orEmpty()
+                            val len = obj?.optInt("len") ?: 0
+                            val fullHtml = obj?.optString("full").orEmpty()
+
+                            val isCfPage = title.contains("Just a moment", ignoreCase = true) ||
+                                title.contains("لحظة") ||
+                                fullHtml.contains("challenge-platform") ||
+                                fullHtml.contains("cf-turnstile")
+
+                            if (isCfPage) {
+                                Log.d(name, "Waiting on Cloudflare challenge for $url")
+                            } else if (len > 0) {
+                                timer.removeCallbacks(timeoutRunnable)
+                                finish(fullHtml)
+                            } else {
+                                timer.removeCallbacks(timeoutRunnable)
+                                finish(null)
+                            }
                         }
                     }
                 }
@@ -108,29 +134,21 @@ class AnimeBlkom : MainAPI() {
         }
     }
 
-    private suspend fun httpGet(url: String, referer: String? = null): NiceResponse {
-        var res = app.get(
+    private suspend fun httpGetDoc(url: String, referer: String? = null): org.jsoup.nodes.Document {
+        cfMutex.withLock {
+            val ua = buildHeaders(referer, url)["User-Agent"] ?: browserUa
+            val wvHtml = loadHtmlInWebView(url, ua)
+            if (!wvHtml.isNullOrBlank()) {
+                return org.jsoup.Jsoup.parse(wvHtml, url)
+            }
+        }
+        val res = app.get(
             url,
             headers = buildHeaders(referer, url),
             interceptor = cfKiller,
             timeout = 30
         )
-        if (res.code in listOf(403, 503)) {
-            Log.d(name, "httpGet $url got ${res.code} server=${res.headers["Server"]}, invoking diagLoadInWebView")
-            cfMutex.withLock {
-                val headersUsed = buildHeaders(referer, url)
-                val ua = headersUsed["User-Agent"] ?: browserUa
-                diagLoadInWebView(url, ua)
-                res = app.get(
-                    url,
-                    headers = buildHeaders(referer, url),
-                    interceptor = cfKiller,
-                    timeout = 30
-                )
-                Log.d(name, "DIAG retry app.get $url -> code=${res.code} len=${res.text.length}")
-            }
-        }
-        return res
+        return res.document
     }
 
     private fun Element.toSearchResponse(): SearchResponse? {
@@ -149,7 +167,9 @@ class AnimeBlkom : MainAPI() {
             lowerHref.contains("/ova/") || lowerHref.contains("/special/") || lowerHref.contains("/ona/") -> return null
             else -> return null
         }
-        val name = nameAnchor.text().trim()
+        val name = nameAnchor.text()
+            .replace(Regex("\\s*\\(TV\\)\\s*$", RegexOption.IGNORE_CASE), "")
+            .trim()
         if (name.isEmpty()) return null
         val img = selectFirst("div.poster img")
         val rawPoster = img?.attr("data-original")?.ifBlank { img.attr("src") } ?: ""
@@ -170,7 +190,7 @@ class AnimeBlkom : MainAPI() {
         "$mainUrl/anime-list?states=finished&page=" to "Completed"
     )
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val doc = httpGet(request.data + page).document
+        val doc = httpGetDoc(request.data + page)
         val list = doc.select("div.content-inner, div.content")
             .mapNotNull { element ->
                 element.toSearchResponse()
@@ -180,10 +200,9 @@ class AnimeBlkom : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = java.net.URLEncoder.encode(query, "UTF-8")
-        val res = httpGet("$mainUrl/search?query=$q")
-        val doc = res.document
+        val doc = httpGetDoc("$mainUrl/search?query=$q")
         val items = doc.select("div.search-page-results div.content, div.content-inner")
-        Log.d("AnimeBlkom", "search q=$query code=${res.code} len=${res.text.length} items=${items.size}")
+        Log.d("AnimeBlkom", "search q=$query items=${items.size}")
         return items.mapNotNull { it.toSearchResponse() }
     }
     override suspend fun load(url: String): LoadResponse {
@@ -191,7 +210,7 @@ class AnimeBlkom : MainAPI() {
         val slug = cleanUrl.substringAfterLast('/').substringBefore('?')
         val isMovie = cleanUrl.contains("/movie/", ignoreCase = true)
         val watchUrl = "$mainUrl/watch/$slug/1"
-        val doc = httpGet(watchUrl, referer = cleanUrl).document
+        val doc = httpGetDoc(watchUrl, referer = cleanUrl)
 
         val title = doc.selectFirst("h1, div.anime-name a, .head-title")?.text()
             ?.replace("\\(.*".toRegex(), "")
@@ -242,50 +261,66 @@ class AnimeBlkom : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val doc = httpGet(data).document
+        val doc = httpGetDoc(data)
+        val serverEls = doc.select("div.server a[data-src], div.item a[data-src]")
         var anySuccess = false
-        doc.select("div.server a[data-src], div.item a[data-src]").forEach { el ->
-            val rawSrc = el.attr("data-src").trim()
-            if (rawSrc.isEmpty()) return@forEach
-            val url = fixUrl(rawSrc)
-            val serverLabel = el.text().trim().ifBlank { "Blkom" }
-            if (serverLabel.equals("Blkom", ignoreCase = true) || url.contains("bkvideo.site/embedvideo/")) {
-                val iframe = app.get(url, referer = "$mainUrl/", headers = mapOf("User-Agent" to browserUa)).document
-                iframe.select("video source[src], source[src]").forEach { source ->
-                    val vidSrc = source.attr("src").trim()
-                    if (vidSrc.startsWith("http")) {
-                        val q = source.attr("label").filter { it.isDigit() }.toIntOrNull()
-                            ?: source.attr("res").filter { it.isDigit() }.toIntOrNull()
-                            ?: Qualities.Unknown.value
-                        callback.invoke(
-                            newExtractorLink(
-                                this.name,
-                                "$serverLabel (${q}p)",
-                                vidSrc,
-                                ExtractorLinkType.VIDEO
-                            ) {
-                                this.referer = "https://bkvideo.site/"
-                                this.quality = q
-                                this.headers = mapOf(
-                                    "User-Agent" to browserUa,
-                                    "Referer" to "https://bkvideo.site/"
-                                )
+        coroutineScope {
+            serverEls.map { el ->
+                async {
+                    val rawSrc = el.attr("data-src").trim()
+                    if (rawSrc.isEmpty()) return@async false
+                    val url = fixUrl(rawSrc)
+                    val serverLabel = el.text().trim().ifBlank { "Blkom" }
+                    if (serverLabel.equals("Blkom", ignoreCase = true) || url.contains("bkvideo.site/embedvideo/")) {
+                        try {
+                            val iframeRes = app.get(url, referer = "$mainUrl/", headers = mapOf("User-Agent" to browserUa), timeout = 15)
+                            val sources = iframeRes.document.select("video source[src], source[src]")
+                            var found = false
+                            sources.forEach { source ->
+                                val vidSrc = source.attr("src").trim()
+                                if (vidSrc.startsWith("http")) {
+                                    val q = source.attr("label").filter { it.isDigit() }.toIntOrNull()
+                                        ?: source.attr("res").filter { it.isDigit() }.toIntOrNull()
+                                        ?: Qualities.Unknown.value
+                                    callback.invoke(
+                                        newExtractorLink(
+                                            this@AnimeBlkom.name,
+                                            "$serverLabel (${q}p)",
+                                            vidSrc,
+                                            ExtractorLinkType.VIDEO
+                                        ) {
+                                            this.referer = "https://bkvideo.site/"
+                                            this.quality = q
+                                            this.headers = mapOf(
+                                                "User-Agent" to browserUa,
+                                                "Referer" to "https://bkvideo.site/"
+                                            )
+                                        }
+                                    )
+                                    found = true
+                                }
                             }
-                        )
-                        anySuccess = true
+                            found
+                        } catch (_: Throwable) {
+                            false
+                        }
+                    } else {
+                        var sourceUrl = url
+                        if (serverLabel.contains("Google", ignoreCase = true)) sourceUrl = "http://gdriveplayer.to/embed2.php?link=$url"
+                        var found = false
+                        withTimeoutOrNull(8_000L) {
+                            try {
+                                loadExtractor(sourceUrl, "$mainUrl/", subtitleCallback) { link ->
+                                    found = true
+                                    callback(link)
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
+                        found
                     }
                 }
-            } else {
-                var sourceUrl = url
-                if (serverLabel.contains("Google", ignoreCase = true)) sourceUrl = "http://gdriveplayer.to/embed2.php?link=$url"
-                try {
-                    loadExtractor(sourceUrl, "$mainUrl/", subtitleCallback) { link ->
-                        anySuccess = true
-                        callback(link)
-                    }
-                } catch (_: Exception) {
-                }
-            }
+            }.awaitAll().any { it }.also { anySuccess = it }
         }
         return anySuccess
     }
