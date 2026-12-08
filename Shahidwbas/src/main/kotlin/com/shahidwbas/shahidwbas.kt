@@ -68,7 +68,7 @@ class ShahidWBasProvider : MainAPI() {
         return if (seasonsBox != null) {
             val episodes = mutableListOf<Episode>()
             document.select("div.SeasonsBoxUL button.tablinks").forEachIndexed { index, tab ->
-                val seasonNum = tab.text().filter { it.isDigit() }.toIntOrNull() ?: (index + 1)
+                val seasonNum = parseArabicSeasonNumber(tab.text(), index + 1)
                 document.select("#Season$index a[href*='watch.php']").reversed().forEach { epLink ->
                     val epName = epLink.text().trim()
                     val vid = epLink.attr("href").substringAfter("vid=").substringBefore("&")
@@ -216,5 +216,38 @@ class ShahidWBasProvider : MainAPI() {
             }
         }
         return emitted
+    }
+
+    private fun parseArabicSeasonNumber(text: String, fallback: Int): Int {
+        text.filter { it.isDigit() }.toIntOrNull()?.let { return it }
+        val norm = text
+            .replace('أ', 'ا')
+            .replace('إ', 'ا')
+            .replace('آ', 'ا')
+            .replace('ى', 'ي')
+            .replace('ة', 'ه')
+            .trim()
+        val ordinals = listOf(
+            "الحادي عشر" to 11,
+            "الثاني عشر" to 12,
+            "الثالث عشر" to 13,
+            "الرابع عشر" to 14,
+            "الخامس عشر" to 15,
+            "الاول" to 1,
+            "الأول" to 1,
+            "الثاني" to 2,
+            "الثالث" to 3,
+            "الرابع" to 4,
+            "الخامس" to 5,
+            "السادس" to 6,
+            "السابع" to 7,
+            "الثامن" to 8,
+            "التاسع" to 9,
+            "العاشر" to 10
+        )
+        for ((word, num) in ordinals) {
+            if (norm.contains(word)) return num
+        }
+        return fallback
     }
 }
