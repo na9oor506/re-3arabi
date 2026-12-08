@@ -202,19 +202,22 @@ class GoogleDriveExtractor : ExtractorApi() {
         val fileId = Regex("""(?:/file/d/|[?&]id=)([0-9A-Za-z_-]{15,})""").find(url)?.groupValues?.get(1) ?: return
         val directUrl = tryResolveDirectDownload(fileId)
         if (!directUrl.isNullOrBlank()) {
-            callback.invoke(
-                newExtractorLink(
-                    source = this.name,
-                    name = "${this.name} (Direct)",
-                    url = directUrl,
-                    type = ExtractorLinkType.VIDEO
-                ) {
-                    this.referer = "https://drive.google.com/"
-                    this.quality = Qualities.P1080.value
-                    this.headers = mapOf("User-Agent" to driveUa)
-                }
-            )
-            return
+            val proxiedUrl = withContext(Dispatchers.IO) {
+                WitAnimeGDriveServer.probeAndRegister(fileId, directUrl)
+            }
+            if (!proxiedUrl.isNullOrBlank()) {
+                callback.invoke(
+                    newExtractorLink(
+                        source = this.name,
+                        name = "${this.name} (Direct)",
+                        url = proxiedUrl,
+                        type = ExtractorLinkType.VIDEO
+                    ) {
+                        this.quality = Qualities.P1080.value
+                    }
+                )
+                return
+            }
         }
         tryWorkspaceVideoPlayback(fileId, callback)
     }
