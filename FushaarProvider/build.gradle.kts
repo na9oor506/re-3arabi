@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-version = 19
-=======
-version = 20
->>>>>>> 20c4af3 (chore(Fushaar): restrict provider to Movies only)
+version = 21
 
 cloudstream {
     language = "ar"
