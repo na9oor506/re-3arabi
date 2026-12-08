@@ -16,7 +16,7 @@ class FushaarProvider : MainAPI() {
     override var name = "Fushaar"
     override val usesWebView = true
     override val hasMainPage = true
-    override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
+    override val supportedTypes = setOf(TvType.Movie)
 
 
     private fun String.getIntFromText(): Int? {

@@ -1,10 +1,14 @@
+<<<<<<< HEAD
 version = 18
+=======
+version = 19
+>>>>>>> 20c4af3 (chore(Fushaar): restrict provider to Movies only)
 
 cloudstream {
     language = "ar"
     description = "Fushaar Provider - Clean, Organized, and High-Performance"
     status = 1
-    tvTypes = listOf("TvSeries", "Movie", "Anime")
+    tvTypes = listOf("Movie")
     iconUrl = "https://www.google.com/s2/favicons?domain=fushaar.com&sz=%size%"
     authors = listOf("ramailo1")
 }
