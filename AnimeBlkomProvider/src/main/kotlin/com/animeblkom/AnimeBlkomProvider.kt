@@ -22,13 +22,26 @@ class AnimeBlkom : MainAPI() {
         TvType.OVA,
     )
 	
-    private fun Element.toSearchResponse(): SearchResponse {
-        val url = select("div.poster a").attr("href")
-        val name = select("div.name a").text()
-        val poster = mainUrl + select("div.poster img").attr("data-original")
+    private val browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+    private fun Element.toSearchResponse(): SearchResponse? {
+        val url = selectFirst("div.poster a")?.attr("href")?.let { fixUrl(it) }
+            ?: selectFirst("div.name a")?.attr("href")?.let { fixUrl(it) }
+            ?: return null
+        val name = select("div.name a").text().trim()
+        if (name.isEmpty()) return null
+        val img = selectFirst("div.poster img")
+        val rawPoster = img?.attr("data-original")?.ifBlank { img.attr("src") } ?: ""
+        val poster = if (rawPoster.isNotBlank()) fixUrl(rawPoster) else null
         val year = select("div[title=\"سنة الانتاج\"]").text().toIntOrNull()
-        val episodesNumber = select("div[title=\"عدد الحلقات\"]").text().toIntOrNull()
-        val tvType = select("div[title=\"النوع\"]").text().let { if(it.contains("فيلم|خاصة".toRegex())) TvType.AnimeMovie else if(it.contains("أوفا|أونا".toRegex())) TvType.OVA else TvType.Anime }
+        val episodesNumber = select("div[title=\"عدد الحلقات\"]").text().filter { it.isDigit() }.toIntOrNull()
+        val tvType = select("div[title=\"النوع\"]").text().let {
+            when {
+                it.contains("فيلم|خاصة".toRegex()) -> TvType.AnimeMovie
+                it.contains("أوفا|أونا".toRegex()) -> TvType.OVA
+                else -> TvType.Anime
+            }
+        }
         return newAnimeSearchResponse(
             name,
             url,
@@ -54,16 +67,18 @@ class AnimeBlkom : MainAPI() {
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        val q = query.replace(" ","+")
-        return app.get("$mainUrl/search?query=$q").document.select("div.content.ratable").map {
-            it.toSearchResponse()
-        }
+        val q = java.net.URLEncoder.encode(query, "UTF-8")
+        val doc = app.get("$mainUrl/search?query=$q", headers = mapOf("User-Agent" to browserUa)).document
+        val items = doc.select("div.content-inner, div.content.ratable")
+        return items.mapNotNull { it.toSearchResponse() }
     }
     override suspend fun load(url: String): LoadResponse {
         val doc = app.get(url).document
 
-        val title = doc.select("span h1").text().replace("\\(.*".toRegex(),"")
-        val poster = mainUrl + doc.select("div.poster img").attr("data-original")
+        val title = doc.select("span h1, h1").first()?.text()?.replace("\\(.*".toRegex(), "")?.trim() ?: ""
+        val img = doc.selectFirst("div.poster img")
+        val rawPoster = img?.attr("data-original")?.ifBlank { img.attr("src") } ?: ""
+        val poster = if (rawPoster.isNotBlank()) fixUrl(rawPoster) else null
         val description = doc.select(".story p").text()
         val genre = doc.select("p.genres a").map {
             it.text()
@@ -71,13 +86,16 @@ class AnimeBlkom : MainAPI() {
         val year = doc.select(".info-table div:contains(تاريخ الانتاج) span.info").text().split("-")[0].toIntOrNull()
         val status = doc.select(".info-table div:contains(حالة الأنمي) span.info").text().let { if(it.contains("مستمر")) ShowStatus.Ongoing else ShowStatus.Completed }
         val nativeName = doc.select("span[title=\"الاسم باليابانية\"]").text().replace(".*:".toRegex(),"")
-        val type = doc.select("h1 small").text().let {
-            if (it.contains("movie")) TvType.AnimeMovie
-            if (it.contains("ova|ona".toRegex())) TvType.OVA
-            else TvType.Anime
+        val type = doc.select("h1 small").text().lowercase().let {
+            when {
+                it.contains("movie") -> TvType.AnimeMovie
+                it.contains("ova|ona".toRegex()) -> TvType.OVA
+                else -> TvType.Anime
+            }
         }
 
-        val malId = doc.select("a.blue.cta:contains(المزيد من المعلومات)").attr("href").replace(".*e\\/|\\/.*".toRegex(),"").toInt()
+        val malId = doc.select("a.blue.cta:contains(المزيد من المعلومات)").attr("href")
+            .replace(".*anime/|/.*".toRegex(), "").toIntOrNull()
         val episodes = arrayListOf<Episode>()
         val episodeElements = doc.select(".episode-link")
         if(episodeElements.isEmpty()) {
@@ -87,14 +105,17 @@ class AnimeBlkom : MainAPI() {
         } else {
             episodeElements.map {
                 val a = it.select("a")
-                episodes.add(newEpisode(mainUrl + a.attr("href")) {
-                    this.name = a.text().replace(":", " ")
-                    this.episode = a.select("span").not(".pull-left").last()?.text()?.toIntOrNull()
-                })
+                val epHref = a.attr("href")
+                if (epHref.isNotBlank()) {
+                    episodes.add(newEpisode(fixUrl(epHref)) {
+                        this.name = a.text().replace(":", " ").replace("\\s+".toRegex(), " ").trim()
+                        this.episode = a.select("span").not(".pull-left").last()?.text()?.filter { ch -> ch.isDigit() }?.toIntOrNull()
+                    })
+                }
             }
         }
         return newAnimeLoadResponse(title, url, type) {
-            addMalId(malId)
+            if (malId != null) addMalId(malId)
             japName = nativeName
             engName = title
             posterUrl = poster
@@ -112,58 +133,68 @@ class AnimeBlkom : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val doc = app.get(data).document
-        doc.select("div.item a[data-src]").map {
-            it.attr("data-src").let { url ->
-                if(url.startsWith("https://animetitans.net/")) {
-                    val iframe = app.get(url).document
+        val doc = app.get(data, headers = mapOf("User-Agent" to browserUa)).document
+        var anySuccess = false
+        doc.select("div.item a[data-src], .server a[data-src]").forEach { el ->
+            val rawSrc = el.attr("data-src").trim()
+            if (rawSrc.isEmpty()) return@forEach
+            val url = fixUrl(rawSrc)
+            val serverLabel = el.text().trim().ifBlank { "Blkom" }
+            if (url.startsWith("https://animetitans.net/")) {
+                val iframe = app.get(url, referer = "$mainUrl/", headers = mapOf("User-Agent" to browserUa)).document
+                val m3u8 = iframe.select("script").last()?.data()?.substringAfter("source: \"")?.substringBefore("\"").orEmpty()
+                if (m3u8.startsWith("http")) {
                     callback.invoke(
                         newExtractorLink(
                             this.name,
-                            "Animetitans " + it.text(),
-                            iframe.select("script").last()?.data()?.substringAfter("source: \"")?.substringBefore("\"").toString(),
+                            "Animetitans $serverLabel",
+                            m3u8,
                             ExtractorLinkType.M3U8
                         ) {
-                            this.referer = mainUrl
+                            this.referer = "$mainUrl/"
                             this.quality = Qualities.Unknown.value
                         }
                     )
-                } else if(it.text() == "Blkom") {
-                    val iframe = app.get(url).document
-                    iframe.select("source").forEach { source ->
+                    anySuccess = true
+                }
+            } else if (serverLabel.equals("Blkom", ignoreCase = true) || url.contains("bkvideo.site/embedvideo/")) {
+                val iframe = app.get(url, referer = "$mainUrl/", headers = mapOf("User-Agent" to browserUa)).document
+                iframe.select("source").forEach { source ->
+                    val vidSrc = source.attr("src").trim()
+                    if (vidSrc.startsWith("http")) {
+                        val q = source.attr("res").filter { it.isDigit() }.toIntOrNull()
+                            ?: source.attr("label").filter { it.isDigit() }.toIntOrNull()
+                            ?: Qualities.Unknown.value
                         callback.invoke(
                             newExtractorLink(
                                 this.name,
-                                it.text(),
-                                source.attr("src"),
+                                "$serverLabel (${q}p)",
+                                vidSrc,
                                 ExtractorLinkType.VIDEO
                             ) {
-                                this.referer = mainUrl
-                                this.quality = source.attr("res").toIntOrNull() ?: Qualities.Unknown.value
+                                this.referer = "https://bkvideo.site/"
+                                this.quality = q
+                                this.headers = mapOf(
+                                    "User-Agent" to browserUa,
+                                    "Referer" to "https://bkvideo.site/"
+                                )
                             }
                         )
+                        anySuccess = true
                     }
-                } else {
-                    var sourceUrl = url
-                    if(it.text().contains("Google")) sourceUrl = "http://gdriveplayer.to/embed2.php?link=$url"
-                    loadExtractor(sourceUrl, mainUrl, subtitleCallback, callback)
+                }
+            } else {
+                var sourceUrl = url
+                if (serverLabel.contains("Google", ignoreCase = true)) sourceUrl = "http://gdriveplayer.to/embed2.php?link=$url"
+                try {
+                    loadExtractor(sourceUrl, "$mainUrl/", subtitleCallback) { link ->
+                        anySuccess = true
+                        callback(link)
+                    }
+                } catch (_: Exception) {
                 }
             }
         }
-        doc.select(".panel .panel-body a").amap {
-            println(it.text())
-            callback.invoke(
-                newExtractorLink(
-                    this.name,
-                    it.attr("title") + " " + it.select("small").text() + " Download Source",
-                    it.attr("href"),
-                    ExtractorLinkType.VIDEO
-                ) {
-                    this.referer = mainUrl
-                    this.quality = it.text().replace("p.*| ".toRegex(), "").toIntOrNull() ?: Qualities.Unknown.value
-                }
-            )
-        }
-        return true
+        return anySuccess
     }
 }
