@@ -325,11 +325,11 @@ class FushaarProvider : MainAPI() {
                 if (isAlbaplayerUrl(fixedSrc)) continue
                 var pageEmitted = false
                 try {
-                    val ok = loadExtractor(fixedSrc, pageReferer, subtitleCallback) {
+                    loadExtractor(fixedSrc, pageReferer, subtitleCallback) {
                         pageEmitted = true
                         callback(it)
                     }
-                    if (ok || pageEmitted) {
+                    if (pageEmitted) {
                         anyExtracted = true
                         continue
                     }
