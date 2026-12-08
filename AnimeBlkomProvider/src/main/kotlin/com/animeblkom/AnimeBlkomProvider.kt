@@ -1,6 +1,7 @@
 package com.animeblkom
 
 
+import android.util.Log
 import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
@@ -48,16 +49,28 @@ class AnimeBlkom : MainAPI() {
         var headers = buildHeaders(referer)
 
         var res = app.get(currentRequestUrl, headers = headers, timeout = 30)
-        if (res.code in listOf(403, 503, 429)) {
+        val isCfChallenge = { r: NiceResponse ->
+            r.code in listOf(403, 503, 429) ||
+                r.text.contains("Just a moment", ignoreCase = true) ||
+                r.text.contains("cf-browser-verification", ignoreCase = true)
+        }
+        if (isCfChallenge(res)) {
             cfMutex.withLock {
                 val currentCookies = try {
                     CookieManager.getInstance().getCookie(currentRequestUrl)
                 } catch (_: Exception) {
                     null
                 }
+                var solvedViaCache = false
                 if (!currentCookies.isNullOrBlank() && currentCookies != savedCookies && currentCookies.contains("cf_clearance")) {
                     savedCookies = currentCookies
-                } else {
+                    val probeRes = app.get(currentRequestUrl, headers = buildHeaders(referer), timeout = 30)
+                    if (!isCfChallenge(probeRes)) {
+                        res = probeRes
+                        solvedViaCache = true
+                    }
+                }
+                if (!solvedViaCache) {
                     val activity = CommonActivity.activity
                     if (activity != null) {
                         val solverResult = CloudflareSolver.solve(activity, currentRequestUrl, browserUa)
@@ -77,10 +90,9 @@ class AnimeBlkom : MainAPI() {
                             }
                         }
                     }
+                    res = app.get(currentRequestUrl, headers = buildHeaders(referer), timeout = 30)
                 }
             }
-            headers = buildHeaders(referer)
-            res = app.get(currentRequestUrl, headers = headers, timeout = 30)
         }
         return res
     }
@@ -129,8 +141,10 @@ class AnimeBlkom : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = java.net.URLEncoder.encode(query, "UTF-8")
-        val doc = httpGet("$mainUrl/search?query=$q").document
+        val res = httpGet("$mainUrl/search?query=$q")
+        val doc = res.document
         val items = doc.select("div.content-inner, div.content.ratable")
+        Log.d("AnimeBlkom", "search q=$query code=${res.code} len=${res.text.length} items=${items.size}")
         return items.mapNotNull { it.toSearchResponse() }
     }
     override suspend fun load(url: String): LoadResponse {
