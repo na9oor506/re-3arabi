@@ -76,6 +76,9 @@ class FushaarProvider : MainAPI() {
 
         val isCategoryPage = url.contains("/category/") && !url.contains("/category/مسلسلات-اون-لاين-online-series/")
         val breadcrumbs = doc.select("ol.breadcrumbs a, .breadcrumbs a")
+        val isMoviePage = !isCategoryPage && breadcrumbs.any {
+            it.attr("href").contains("/category/افلام-اون-لاين-online-movies/")
+        }
         val seriesCrumb = breadcrumbs.firstOrNull { 
             val h = it.attr("href")
             h.contains("/category/") && 
@@ -83,9 +86,11 @@ class FushaarProvider : MainAPI() {
             !h.contains("/category/افلام-اون-لاين-online-movies/") &&
             h != "$mainUrl/"
         }
-        val isSeries = isCategoryPage || seriesCrumb != null || 
-            rawTitle.contains("مسلسل") || rawTitle.contains("الحلقة") || 
+        val isSeries = !isMoviePage && (
+            isCategoryPage ||
+            rawTitle.contains("مسلسل") || rawTitle.contains("الحلقة") ||
             url.contains("مسلسل") || url.contains("الحلقة")
+        )
 
         if (isSeries) {
             val seriesUrl = if (isCategoryPage) url else seriesCrumb?.attr("href")
