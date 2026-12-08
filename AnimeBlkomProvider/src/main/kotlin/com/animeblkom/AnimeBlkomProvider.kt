@@ -2,9 +2,13 @@ package com.animeblkom
 
 
 import android.util.Log
+import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
 import com.lagradost.cloudstream3.network.CloudflareKiller
+import com.lagradost.cloudstream3.network.WebViewResolver
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
@@ -27,23 +31,67 @@ class AnimeBlkom : MainAPI() {
 	
     private val browserUa = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
     private val cfKiller by lazy { CloudflareKiller() }
+    private val cfMutex = Mutex()
 
-    private fun buildHeaders(referer: String? = null): MutableMap<String, String> {
-        return mutableMapOf(
-            "User-Agent" to browserUa,
+    private fun buildHeaders(referer: String? = null, url: String? = null): MutableMap<String, String> {
+        val ua = try {
+            CloudStreamApp.context?.let { android.webkit.WebSettings.getDefaultUserAgent(it) }
+        } catch (_: Throwable) {
+            null
+        } ?: browserUa
+        val headers = mutableMapOf(
+            "User-Agent" to ua,
             "Referer" to (referer ?: "$mainUrl/"),
             "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
             "Accept-Language" to "ar,en-US;q=0.9,en;q=0.8"
         )
+        val cookie = url?.let {
+            try { CookieManager.getInstance()?.getCookie(it) } catch (_: Exception) { null }
+        }
+        if (!cookie.isNullOrBlank()) {
+            headers["Cookie"] = cookie
+        }
+        return headers
     }
 
     private suspend fun httpGet(url: String, referer: String? = null): NiceResponse {
-        return app.get(
+        var res = app.get(
             url,
-            headers = buildHeaders(referer),
+            headers = buildHeaders(referer, url),
             interceptor = cfKiller,
             timeout = 30
         )
+        if (res.code in listOf(403, 503)) {
+            Log.d(name, "httpGet $url got ${res.code} server=${res.headers["Server"]}, invoking WebViewResolver")
+            cfMutex.withLock {
+                val existingCookie = try { CookieManager.getInstance()?.getCookie(url) } catch (_: Exception) { null }
+                if (existingCookie.isNullOrBlank() || !existingCookie.contains("cf_clearance")) {
+                    try {
+                        WebViewResolver(
+                            interceptUrl = Regex(".^"),
+                            userAgent = null,
+                            useOkhttp = false,
+                            additionalUrls = listOf(Regex("."))
+                        ).resolveUsingWebView(url) {
+                            try {
+                                CookieManager.getInstance()?.getCookie(url)?.contains("cf_clearance") == true
+                            } catch (_: Exception) {
+                                false
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.w(name, "WebViewResolver failed for $url: ${e.message}")
+                    }
+                }
+                res = app.get(
+                    url,
+                    headers = buildHeaders(referer, url),
+                    interceptor = cfKiller,
+                    timeout = 30
+                )
+            }
+        }
+        return res
     }
 
     private fun Element.toSearchResponse(): SearchResponse? {
