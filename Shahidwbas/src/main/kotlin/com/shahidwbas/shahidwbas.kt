@@ -118,7 +118,6 @@ class ShahidWBasProvider : MainAPI() {
                         anySuccess = true
                     }
                 } else if (lowerUrl.contains("mixdrop") || lowerUrl.contains("mxdrop") || lowerUrl.contains("mxcontent")) {
-                    // Protected by Google reCAPTCHA v3 -> returns HTTP 403 without browser token
                     return@forEach
                 } else if (lowerUrl.contains("byse")) {
                     if (extractByseMedia(finalIframeUrl, label, callback)) {
