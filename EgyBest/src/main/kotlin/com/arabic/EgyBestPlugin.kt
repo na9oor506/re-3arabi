@@ -8,5 +8,6 @@ import android.content.Context
 class EgyBestPlugin: Plugin() {
     override fun load(context: Context) {
         registerMainAPI(EgyBest())
+        registerExtractorAPI(EgyBestVid())
     }
 }
