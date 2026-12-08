@@ -927,8 +927,6 @@ class Shahid4u : MainAPI() {
         var html = preloaded
             ?: runCatching { app.get(pageUrl, headers = requestHeaders, timeout = 8).text }.getOrNull()
         if (html == null) return false
-
-        // Handle XFileSharing click-to-play /dl form (e.g. uqload.vc)
         if (html.contains("action=\"/dl\"") && html.contains("name=\"op\" value=\"embed\"")) {
             val host = getDomain(pageUrl)
             val code = pageUrl.substringBefore('?').trimEnd('/').substringAfterLast('/')
