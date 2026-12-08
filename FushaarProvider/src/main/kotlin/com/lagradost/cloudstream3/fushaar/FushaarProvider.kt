@@ -408,6 +408,17 @@ class FushaarProvider : MainAPI() {
         if (found.isEmpty()) return false
 
         var emitted = false
+        val embedOrigin = try {
+            val uri = java.net.URI(embedUrl)
+            "${uri.scheme}://${uri.host}"
+        } catch (_: Exception) {
+            embedUrl
+        }
+        val streamHeaders = mapOf(
+            "Referer" to embedUrl,
+            "Origin" to embedOrigin,
+            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        )
         for ((vidUrl, qLabel) in found) {
             if (vidUrl.contains(".m3u8")) {
                 val m3u8Links = try {
@@ -415,7 +426,7 @@ class FushaarProvider : MainAPI() {
                         hostLabel,
                         vidUrl,
                         embedUrl,
-                        headers = mapOf("Referer" to embedUrl)
+                        headers = streamHeaders
                     )
                 } catch (_: Exception) {
                     emptyList()
@@ -429,6 +440,7 @@ class FushaarProvider : MainAPI() {
                     callback(
                         newExtractorLink(hostLabel, hostLabel, vidUrl, ExtractorLinkType.M3U8) {
                             this.referer = embedUrl
+                            this.headers = streamHeaders
                         }
                     )
                     emitted = true
@@ -440,6 +452,7 @@ class FushaarProvider : MainAPI() {
                 callback(
                     newExtractorLink(hostLabel, displayName, vidUrl, ExtractorLinkType.VIDEO) {
                         this.referer = embedUrl
+                        this.headers = streamHeaders
                         this.quality = qNum
                     }
                 )
