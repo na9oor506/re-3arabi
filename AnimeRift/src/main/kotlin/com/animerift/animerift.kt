@@ -591,7 +591,6 @@ class AnimeRift : MainAPI() {
                 else -> null
             }
         }
-        // Prefer actual resolution hint in the returned video URL over the server's advertised label.
         return matchQuality(url) ?: matchQuality(resolution ?: "") ?: Qualities.Unknown.value
     }
 }

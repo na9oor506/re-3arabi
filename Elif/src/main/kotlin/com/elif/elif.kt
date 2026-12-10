@@ -154,7 +154,6 @@ class ElifNewsProvider : MainAPI() {
                 }
             }
             if (isCloudflareBlock(response.code, response.text)) {
-                // the HTTP client is still refused, but the solver WebView may have loaded the real page
                 val sd = solved
                 if (sd != null && sd.looksLikeSite()) {
                     Log.i(name, "Using the page fetched by the solver for $url (HTTP client still ${response.code})")
@@ -167,8 +166,6 @@ class ElifNewsProvider : MainAPI() {
     }
 
     private fun Page.stillBlocked(): Boolean = isCloudflareBlock(code, text)
-
-    // v23: in-memory caches (search pages + merged seasons) so reopening a show is instant
     private class Cached<T>(val at: Long, val value: T)
     private val cacheTtl = 60 * 60 * 1000L
     private val searchCache = java.util.concurrent.ConcurrentHashMap<String, Cached<Page>>()
@@ -201,8 +198,6 @@ class ElifNewsProvider : MainAPI() {
         }
         return newHomePageResponse(request.name, homeItems)
     }
-
-    // the site's script cuts link text with "..." (class="ellipsis"); the title attribute keeps the full name
     private fun Element.fullTitle(): String {
         val txt = text().trim()
         val attr = attr("title").trim()
@@ -244,8 +239,6 @@ class ElifNewsProvider : MainAPI() {
         "الاول" to 1, "الثاني" to 2, "الثالث" to 3, "الرابع" to 4, "الخامس" to 5,
         "السادس" to 6, "السابع" to 7, "الثامن" to 8, "التاسع" to 9, "العاشر" to 10,
     )
-
-    // "الموسم 2" / "الجزء الرابع" -> number, null when absent
     private fun parseSeason(t: String): Int? {
         val m = Regex("""(?:الموسم|الجزء)\s*([0-9٠-٩]+|[ء-ي]+)""").find(t) ?: return numberedSeason(t)
         val w = m.groupValues[1]
@@ -254,8 +247,6 @@ class ElifNewsProvider : MainAPI() {
         seasonWords[norm]?.let { return it }
         return numberedSeason(t)
     }
-
-    // "مسلسل بيت بابا 2 الحلقة 10" -> 2 (the site writes later seasons as a number after the name)
     private fun numberedSeason(t: String): Int? {
         if (t.contains("الموسم") || t.contains("الجزء")) return null
         val n = Regex("""(?:^|\s)([0-9]{1,2})\s+الحلقة""").find(t)?.groupValues?.get(1)?.toIntOrNull() ?: return null
@@ -280,8 +271,6 @@ class ElifNewsProvider : MainAPI() {
         }
         return out
     }
-
-    // "انمي هجوم العمالقة Attack On Titan الموسم الرابع الحلقة 2 ..." -> "هجوم العمالقة"
     private fun baseTitle(t: String): String {
         var s = t.substringBefore("الموسم").substringBefore("الجزء").substringBefore("الحلقة")
         s = s.replace(Regex("""^\s*(انمي|أنمي|مسلسل|فيلم|برنامج)\s+"""), "")
@@ -289,13 +278,10 @@ class ElifNewsProvider : MainAPI() {
         s = s.replace(Regex("""(?:^|\s)(?:مدبلج|مدبلجة|مترجم|مترجمة)(?=\s|$)"""), " ")
         val arabic = s.replace(Regex("""[A-Za-z0-9:'&.\-]+"""), " ").replace(Regex("""\s+"""), " ").trim()
         if (arabic.length >= 3) return arabic
-        // English-only anime names ("انمي Ao Ashi الموسم الثاني") -> "ao ashi"
         return s.replace(Regex("""[^A-Za-z0-9 ]"""), " ").replace(Regex("""\s+"""), " ").trim().lowercase()
     }
 
     private val seasonNames = listOf("", "الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر")
-
-    // 0 = subtitled, 1 = unmarked, 2 = dubbed. Subtitled pages follow the original (TMDB) episode numbering.
     private fun versionRank(t: String): Int = when {
         t.contains("مدبلج") -> 2
         t.contains("مترجم") -> 0
@@ -307,8 +293,6 @@ class ElifNewsProvider : MainAPI() {
         0 -> "مترجم"
         else -> null
     }
-
-    // collects the best episode page per season out of a search result page (matching the show's base title)
     private fun seasonLinks(doc: Document, base: String, into: MutableMap<Int, Pair<Int, String>>) {
         doc.select("ul#pm-grid li, ul.pm-ul-browse-videos li").forEach { li ->
             val a = li.selectFirst(".caption h3 a") ?: return@forEach
@@ -345,8 +329,6 @@ class ElifNewsProvider : MainAPI() {
             }.awaitAll()
         }
     }
-
-    // returns the other seasons' episodes, and true when the current season was swapped for its subtitled version
     private suspend fun otherSeasonEpisodes(base: String, currentSeason: Int, poster: String, numbered: Boolean, currentRank: Int): Pair<List<Episode>, Boolean> {
         if (base.length < 3) return emptyList<Episode>() to false
         val key = "$base|$currentSeason|$numbered|$currentRank"
@@ -357,8 +339,6 @@ class ElifNewsProvider : MainAPI() {
         val into = java.util.Collections.synchronizedMap(LinkedHashMap<Int, Pair<Int, String>>())
         val resp = cachedGet("$mainUrl/search.php?keywords=${java.net.URLEncoder.encode(base, "UTF-8")}")
         if (!resp.stillBlocked()) seasonLinks(resp.document, base, into)
-
-        // stage 1: missing earlier seasons + the next one; stage 2 only when the next season exists
         val skip1 = { n: Int -> numbered && n == 1 }
         val first = ((1 until currentSeason) + (currentSeason + 1)).filter { it <= 10 && !into.containsKey(it) && !skip1(it) }
         searchSeasons(first, base, currentSeason, numbered, into)
@@ -399,7 +379,6 @@ class ElifNewsProvider : MainAPI() {
         Log.d(name, "seasons: added ${result.size} eps " +
             result.groupBy { it.season }.map { (k, v) -> "S$k=${v.size}(${v.minOf { it.episode ?: 0 }}..${v.maxOf { it.episode ?: 0 }})" })
         val out = result to swappedOk
-        // a timed-out season would be cached as missing: only cache complete answers
         if (result.map { it.season }.distinct().size == chosen.size) seasonCache.store(key, out)
         return out
     }
@@ -417,7 +396,6 @@ class ElifNewsProvider : MainAPI() {
         if (isSeries) {
             val pageSeason = parseSeason(title) ?: 1
             val episodes = buildEpisodes(document, pageSeason, poster).toMutableList()
-            // the site keeps each season on its own pages: pull the other seasons through search
             val (extra, swapped) = try {
                 otherSeasonEpisodes(baseTitle(title), pageSeason, poster, numberedSeason(title) != null, versionRank(title))
             } catch (e: CancellationException) {
@@ -426,7 +404,6 @@ class ElifNewsProvider : MainAPI() {
                 Log.w(name, "other seasons failed: ${e.javaClass.simpleName} ${e.message}")
                 emptyList<Episode>() to false
             }
-            // a subtitled copy of this season was found: its numbering matches TMDB, so it replaces the dubbed list
             if (swapped) episodes.removeAll { it.season == pageSeason }
             episodes.addAll(extra)
             episodes.sortWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }))
@@ -614,16 +591,12 @@ class ElifNewsProvider : MainAPI() {
         val core = if (parts.size >= 2) parts[parts.size - 2] else h
         return core.replaceFirstChar { it.uppercase() }.ifEmpty { name }
     }
-
-    // "مترجم · سرفر 3 · Byse · 1080p"
     private fun linkLabel(num: String?, host: String, quality: Int, version: String? = null): String {
         val v = if (version != null) "$version · " else ""
         val n = if (!num.isNullOrBlank()) "$num · " else ""
         val q = if (quality > 0) " · ${quality}p" else ""
         return "$v$n${prettyHost(host)}$q"
     }
-
-    // best effort: highest RESOLUTION in an HLS master playlist (0 = unknown)
     private suspend fun probeQuality(url: String, headers: Map<String, String>): Int {
         return try {
             val txt = withTimeoutOrNull(6_000L) { app.get(url, headers = headers, timeout = 6).text } ?: return 0
@@ -665,7 +638,6 @@ class ElifNewsProvider : MainAPI() {
                 else -> 0
             }
             Log.d(name, "link server=$host src=${l.source} q=$q (orig=${l.quality}) type=${l.type} url=${l.url.take(90)}")
-            // Nuvio shows `source` as the card title and the quality below it, so the label goes there
             callback(
                 newExtractorLink(linkLabel(num, host, 0, version), linkLabel(num, host, q, version), l.url, l.type) {
                     this.referer = l.referer
@@ -730,7 +702,6 @@ class ElifNewsProvider : MainAPI() {
                                 }
 
                                 loadExtractor(serverUrl, resolvedXtgoUrl, subtitleCallback, collect)
-                                // the built-in extractor already produced links: skip the manual page fetch (duplicates + time)
                                 if (got.isNotEmpty()) return@withTimeoutOrNull
 
                                 val serverResponse = app.get(
@@ -769,7 +740,6 @@ class ElifNewsProvider : MainAPI() {
                             } catch (_: Exception) {
                             }
                         }
-                        // links gathered before a timeout are still emitted
                         emitLinks(num, host, got, callback, version)
                     }
                 }.awaitAll()
