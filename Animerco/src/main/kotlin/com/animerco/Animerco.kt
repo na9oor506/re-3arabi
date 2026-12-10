@@ -457,8 +457,30 @@ class animerco : MainAPI() {
 
         fun extractIframeSrc(text: String?): String? {
             if (text.isNullOrBlank()) return null
-            val m = Regex("""<iframe[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(text)
-            return m?.groupValues?.get(1)?.trim()
+            val patterns = listOf(
+                Regex("""<iframe[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""<iframe[^>]+data-src=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""window\.location(?:\.href)?\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""<(?:video|source)[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+            )
+            for (re in patterns) {
+                val found = re.find(text)?.groupValues?.getOrNull(1)?.trim()
+                if (!found.isNullOrBlank() && !found.startsWith("about:")) return found
+            }
+            return null
+        }
+
+        fun inferBtnQuality(serverName: String): Int {
+            val lower = serverName.lowercase()
+            return when {
+                lower.contains("4k") || lower.contains("2160") -> Qualities.P2160.value
+                lower.contains("1440") || lower.contains("2k") -> Qualities.P1440.value
+                lower.contains("fhd") || lower.contains("1080") -> Qualities.P1080.value
+                lower.contains("720") || Regex("""\bhd\b""").containsMatchIn(lower) -> Qualities.P720.value
+                lower.contains("sd") || lower.contains("480") -> Qualities.P480.value
+                lower.contains("360") -> Qualities.P360.value
+                else -> Qualities.Unknown.value
+            }
         }
 
         suspend fun fetchPlayerPageAndExtract(sessionReferer: String?, url: String?): String? {
@@ -555,10 +577,47 @@ class animerco : MainAPI() {
                                 val extracted = fetchPlayerPageAndExtract(data, abs)
                                 if (!extracted.isNullOrBlank()) abs = ensureHttpsRaw(extracted, abs) ?: abs
                             }
+                            Log.d(TAG, "Unwrapped [${btn.name}] -> $abs")
+                            val btnQuality = inferBtnQuality(btn.name)
                             suspend fun sendLinkSafe(link: ExtractorLink) {
+                                if (link.quality <= 0 && btnQuality > 0) link.quality = btnQuality
                                 try { linkChannel.send(link) } catch (e: Exception) { Log.w(TAG, "send channel failed: ${e.message}") }
                             }
                             when {
+                                abs.contains("mega.nz", ignoreCase = true) || abs.contains("mega.co.nz", ignoreCase = true) -> {
+                                    runCatching {
+                                        ArabicMegaNzExtractor().getUrl(abs, data, subtitleCallback) { l -> kotlinx.coroutines.runBlocking { sendLinkSafe(l) } }
+                                    }
+                                }
+
+                                abs.contains("mp4upload.com", ignoreCase = true) -> {
+                                    var emitted = false
+                                    runCatching {
+                                        loadExtractor(abs, data, subtitleCallback) { l ->
+                                            emitted = true
+                                            kotlinx.coroutines.runBlocking { sendLinkSafe(l) }
+                                        }
+                                    }
+                                    if (!emitted) {
+                                        runCatching {
+                                            val mpHtml = app.get(abs, headers = mapOf("Referer" to "https://www.mp4upload.com/", "User-Agent" to BASE_HEADERS["User-Agent"]!!)).text
+                                            val mpUrl = Regex("""(?:player\.src|src\s*:)\s*\(?["']([^"']+\.mp4[^"']*)["']""", RegexOption.IGNORE_CASE).find(mpHtml)?.groupValues?.get(1)
+                                            if (!mpUrl.isNullOrBlank()) {
+                                                val mLink = newExtractorLink(
+                                                    source = "Animerco",
+                                                    name = "Mp4Upload (${btn.name})",
+                                                    url = ensureHttpsRaw(mpUrl, abs) ?: mpUrl,
+                                                    type = ExtractorLinkType.VIDEO
+                                                ) {
+                                                    referer = "https://www.mp4upload.com/"
+                                                    quality = btnQuality
+                                                }
+                                                sendLinkSafe(mLink)
+                                            }
+                                        }
+                                    }
+                                }
+
                                 abs.contains("yonaplay.net", ignoreCase = true) -> {
                                     runCatching {
                                         decodeYonaplayAndLoad(abs, subtitleCallback) { l -> kotlinx.coroutines.runBlocking { sendLinkSafe(l) } }
@@ -579,7 +638,33 @@ class animerco : MainAPI() {
                                     val fileId = Regex(""".*/file/d/([0-9A-Za-z_-]{10,})""").find(abs)?.groupValues?.get(1)
                                     if (!fileId.isNullOrBlank()) {
                                         val direct = "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
-                                        runCatching { loadExtractor(direct, data, subtitleCallback) { l -> kotlinx.coroutines.runBlocking { sendLinkSafe(l) } } }
+                                        val gLink = newExtractorLink(
+                                            source = "Animerco",
+                                            name = "Google Drive (${btn.name})",
+                                            url = direct,
+                                            type = ExtractorLinkType.VIDEO
+                                        ) {
+                                            quality = btnQuality
+                                        }
+                                        sendLinkSafe(gLink)
+                                    } else {
+                                        runCatching { loadExtractor(abs, data, subtitleCallback) { l -> kotlinx.coroutines.runBlocking { sendLinkSafe(l) } } }
+                                    }
+                                }
+
+                                abs.contains("4shared.com", ignoreCase = true) -> {
+                                    val extracted4s = fetchPlayerPageAndExtract(data, abs)
+                                    if (!extracted4s.isNullOrBlank() && (extracted4s.contains(".mp4", true) || extracted4s.contains(".m3u8", true))) {
+                                        val fsLink = newExtractorLink(
+                                            source = "Animerco",
+                                            name = "4shared (${btn.name})",
+                                            url = extracted4s,
+                                            type = if (extracted4s.contains(".m3u8", true)) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
+                                        ) {
+                                            referer = abs
+                                            quality = btnQuality
+                                        }
+                                        sendLinkSafe(fsLink)
                                     } else {
                                         runCatching { loadExtractor(abs, data, subtitleCallback) { l -> kotlinx.coroutines.runBlocking { sendLinkSafe(l) } } }
                                     }

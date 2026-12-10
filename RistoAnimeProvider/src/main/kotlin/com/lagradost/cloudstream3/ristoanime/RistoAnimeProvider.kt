@@ -2,7 +2,14 @@ package com.lagradost.cloudstream3.ristoanime
 
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jsoup.nodes.Element
 import org.jsoup.Jsoup
 
@@ -83,7 +90,9 @@ class RistoAnimeProvider : MainAPI() {
             "/quality/", "/release-year/", "/country/", "/language/", "/time", "/search")
         if (ignorePaths.any { href.contains(it, ignoreCase = true) }) return null
 
-        val title = link.selectFirst("h4, .title p")?.text()?.trim() ?: link.ownText().trim()
+        val title = link.selectFirst("h4")?.text()?.trim()?.takeIf { it.isNotBlank() }
+            ?: link.selectFirst(".title p")?.text()?.trim()
+            ?: link.ownText().trim()
         if (title.length < 3) return null
 
         val poster = fixUrlNull(this.extractPoster())
@@ -97,7 +106,7 @@ class RistoAnimeProvider : MainAPI() {
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        val url = "$mainUrl/search?q=${query.trim().replace(" ", "+")}"
+        val url = "$mainUrl/?s=${query.trim().replace(" ", "+")}"
         val doc = app.get(url, headers = headers()).document
         politeDelay()
 
@@ -124,24 +133,60 @@ class RistoAnimeProvider : MainAPI() {
 
         return if (isSeries) {
             val allEpisodes = mutableListOf<Episode>()
-            val seasonLinks = doc.select(".SeasonsList a[href], .SeasonsList > ul li a[href]")
-                .mapNotNull { fixUrlNull(it.attr("href")) }
-                .filter { it.contains("/series/") }
-                .distinct()
+            val pageHtml = doc.html()
+            val ajaxUrl = Regex("""AjaxtURL\s*=\s*"(.*?)"""").find(pageHtml)?.groupValues?.get(1)?.replaceDomain()
+                ?: "$mainUrl/wp-content/themes/TopAnime/Ajaxt/"
+            val postId = Regex("""post_id\s*:\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
+                ?: Regex("""id=(\d+)""").find(pageHtml)?.groupValues?.get(1)
 
-            if (seasonLinks.isNotEmpty()) {
-                seasonLinks.forEachIndexed { idx, seasonUrl ->
-                    val seasonNum = idx + 1
-                    try {
-                        val seasonDoc = app.get(seasonUrl, headers = headers()).document
-                        politeDelay()
-                        val eps = parseEpisodeList(seasonDoc, seasonNum)
-                        allEpisodes.addAll(eps)
-                    } catch (_: Exception) {}
+            val seasonItems = doc.select(".SeasonsList li a[data-season]")
+            if (seasonItems.isNotEmpty()) {
+                seasonItems.forEachIndexed { idx, a ->
+                    val seasonId = a.attr("data-season").trim()
+                    val seasonText = a.text().trim()
+                    val seasonNum = extractSeasonNum(seasonText).takeIf { it > 1 || seasonText.contains("1") } ?: (idx + 1)
+                    val isActive = a.parent()?.hasClass("active") == true
+                    if (isActive) {
+                        allEpisodes.addAll(parseEpisodeList(doc, seasonNum))
+                    } else if (seasonId.isNotBlank() && postId != null) {
+                        try {
+                            val epHtml = app.post(
+                                "${ajaxUrl}Single/Episodes.php",
+                                data = mapOf("season" to seasonId, "post_id" to postId),
+                                headers = headers() + mapOf(
+                                    "X-Requested-With" to "XMLHttpRequest",
+                                    "Referer" to cleanUrl
+                                )
+                            ).text
+                            politeDelay(100)
+                            val epDoc = Jsoup.parse("<div class=\"EpisodesList\">$epHtml</div>")
+                            allEpisodes.addAll(parseEpisodeList(epDoc, seasonNum))
+                        } catch (_: Exception) {}
+                    }
+                }
+            }
+
+            if (allEpisodes.isEmpty()) {
+                val seasonLinks = doc.select(".SeasonsList a[href], .SeasonsList > ul li a[href]")
+                    .mapNotNull { fixUrlNull(it.attr("href")) }
+                    .filter { it.contains("/series/") }
+                    .distinct()
+
+                if (seasonLinks.isNotEmpty()) {
+                    seasonLinks.forEachIndexed { idx, seasonUrl ->
+                        val seasonNum = idx + 1
+                        try {
+                            val seasonDoc = app.get(seasonUrl, headers = headers()).document
+                            politeDelay()
+                            val eps = parseEpisodeList(seasonDoc, seasonNum)
+                            allEpisodes.addAll(eps)
+                        } catch (_: Exception) {}
+                    }
                 }
             }
             if (allEpisodes.isEmpty()) {
-                val seasonNum = extractSeasonNum(cleanUrl)
+                val activeText = doc.selectFirst(".SeasonsList li.active a")?.text().orEmpty()
+                val seasonNum = extractSeasonNum(activeText.ifBlank { cleanUrl })
                 allEpisodes.addAll(parseEpisodeList(doc, seasonNum))
             }
             val sorted = allEpisodes.sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
@@ -209,73 +254,80 @@ class RistoAnimeProvider : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val postUrl = data.replaceDomain().removeSuffix("/watch").removeSuffix("/download")
-        try {
-            val watchDoc = app.get("$postUrl/watch", headers = headers()).document
-            watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
-                val embedUrl = li.attr("data-watch").trim()
-                if (embedUrl.isNotBlank() && embedUrl.startsWith("http")) {
-                    try {
-                        loadExtractor(embedUrl, postUrl, subtitleCallback, callback)
-                    } catch (_: Exception) {}
-                }
+        val embedUrls = java.util.Collections.synchronizedSet(linkedSetOf<String>())
+
+        supervisorScope {
+            val watchPageJob = async(Dispatchers.IO) {
+                try {
+                    val watchDoc = app.get("$postUrl/watch", headers = headers()).document
+                    watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
+                        val embedUrl = li.attr("data-watch").trim()
+                        if (embedUrl.startsWith("http")) embedUrls.add(embedUrl)
+                    }
+                    watchDoc.select("iframe[src]").forEach { iframe ->
+                        var src = iframe.attr("src").trim()
+                        if (src.startsWith("//")) src = "https:$src"
+                        if (src.startsWith("http")) embedUrls.add(src)
+                    }
+                } catch (_: Exception) {}
             }
 
-            watchDoc.select("iframe[src]").forEach { iframe ->
-                var src = iframe.attr("src").trim()
-                if (src.startsWith("//")) src = "https:$src"
-                if (src.isNotBlank() && src.startsWith("http")) {
-                    try {
-                        loadExtractor(src, postUrl, subtitleCallback, callback)
-                    } catch (_: Exception) {}
-                }
+            val ajaxWatchJob = async(Dispatchers.IO) {
+                try {
+                    val postDoc = app.get(postUrl, headers = headers()).document
+                    val pageHtml = postDoc.html()
+                    val postId = Regex("""'id'\s*,\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
+                        ?: Regex("""id:\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
+                        ?: Regex("""post_id:\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
+                        ?: Regex(""""id","(\d+)"""").find(pageHtml)?.groupValues?.get(1)
+                        ?: Regex("""AjaxtURL\+'Rate\.php'.*?id=(\d+)""").find(pageHtml)?.groupValues?.get(1)
+                        ?: Regex("""'id=\d+&id=(\d+)'""").find(pageHtml)?.groupValues?.get(1)
+
+                    val ajaxUrl = Regex("""var AjaxtURL\s*=\s*"(.*?)"""").find(pageHtml)?.groupValues?.get(1)?.replaceDomain()
+                        ?: "$mainUrl/wp-content/themes/TopAnime/Ajaxt/"
+
+                    if (postId != null) {
+                        val watchResponse = app.post(
+                            "${ajaxUrl}Single/Watch.php",
+                            data = mapOf("id" to postId),
+                            headers = headers() + mapOf(
+                                "X-Requested-With" to "XMLHttpRequest",
+                                "Referer" to postUrl
+                            )
+                        ).text
+                        val watchDoc = Jsoup.parse(watchResponse)
+                        watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
+                            val embedUrl = li.attr("data-watch").trim()
+                            if (embedUrl.startsWith("http")) embedUrls.add(embedUrl)
+                        }
+                        watchDoc.select(".ServersList.Download ul li a[href]").forEach { a ->
+                            val link = fixUrlNull(a.attr("href")) ?: return@forEach
+                            if (link.startsWith("http") && !link.contains(mainUrl)) {
+                                embedUrls.add(link)
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
             }
-        } catch (_: Exception) {}
-        val postDoc = app.get(postUrl, headers = headers()).document
-        politeDelay(200)
 
-        val pageHtml = postDoc.html()
-        val postId = Regex("""'id'\s*,\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
-            ?: Regex("""id:\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
-            ?: Regex("""post_id:\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
-            ?: Regex(""""id","(\d+)"""").find(pageHtml)?.groupValues?.get(1)
-            ?: Regex("""AjaxtURL\+'Rate\.php'.*?id=(\d+)""").find(pageHtml)?.groupValues?.get(1)
-            ?: Regex("""'id=\d+&id=(\d+)'""").find(pageHtml)?.groupValues?.get(1)
+            listOf(watchPageJob, ajaxWatchJob).awaitAll()
+        }
 
-        val ajaxUrl = Regex("""var AjaxtURL\s*=\s*"(.*?)"""").find(pageHtml)?.groupValues?.get(1)?.replaceDomain()
-            ?: "$mainUrl/wp-content/themes/TopAnime/Ajaxt/"
+        if (embedUrls.isEmpty()) return false
 
-        if (postId != null) {
-            try {
-                val watchResponse = app.post(
-                    "${ajaxUrl}Single/Watch.php",
-                    data = mapOf("id" to postId),
-                    headers = headers() + mapOf(
-                        "X-Requested-With" to "XMLHttpRequest",
-                        "Referer" to postUrl
-                    )
-                ).text
-                politeDelay(200)
-
-                val watchDoc = Jsoup.parse(watchResponse)
-
-                watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
-                    val embedUrl = li.attr("data-watch").trim()
-                    if (embedUrl.isNotBlank() && embedUrl.startsWith("http")) {
-                        try {
-                            loadExtractor(embedUrl, postUrl, subtitleCallback, callback)
-                        } catch (_: Exception) {}
+        val semaphore = Semaphore(6)
+        supervisorScope {
+            embedUrls.map { url ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        withTimeoutOrNull(12_000L) {
+                            try {
+                                loadExtractor(url, postUrl, subtitleCallback, callback)
+                            } catch (_: Exception) {}
+                        }
                     }
                 }
-
-                watchDoc.select(".ServersList.Download ul li a[href]").forEach { a ->
-                    val link = fixUrlNull(a.attr("href")) ?: return@forEach
-                    if (link.startsWith("http") && !link.contains(mainUrl)) {
-                        try {
-                            loadExtractor(link, postUrl, subtitleCallback, callback)
-                        } catch (_: Exception) {}
-                    }
-                }
-            } catch (_: Exception) {}
+            }.awaitAll()
         }
 
         return true

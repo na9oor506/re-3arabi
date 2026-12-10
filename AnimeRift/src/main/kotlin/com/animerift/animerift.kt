@@ -5,10 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -434,133 +440,158 @@ class AnimeRift : MainAPI() {
                 if (index != -1) index else 99
             }.take(6)
 
-            var foundAny = false
+            val foundAny = java.util.concurrent.atomic.AtomicBoolean(false)
+            val semaphore = Semaphore(3)
 
-            sortedItems.forEach { src ->
-                val hostId = src.get("_id")?.asText() ?: return@forEach
+            val jobs = sortedItems.flatMap { src ->
+                val hostId = src.get("_id")?.asText() ?: return@flatMap emptyList()
                 val serverName = src.get("server_name")?.asText() ?: "Server"
                 val subTitle = src.get("sub_title")?.asText() ?: ""
                 val qualitiesNode = src.get("qualities")
                 val qualitiesList = if (qualitiesNode != null && qualitiesNode.isArray && qualitiesNode.size() > 0) {
                     qualitiesNode.mapNotNull { it.asText()?.ifBlank { null } }
-                        .sortedByDescending { it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 }
+                        .sortedByDescending { q ->
+                            val lower = q.lowercase()
+                            when {
+                                lower.contains("4k") || lower.contains("2160") -> 2160
+                                lower.contains("2k") || lower.contains("1440") -> 1440
+                                else -> q.filter { c -> c.isDigit() }.toIntOrNull() ?: 0
+                            }
+                        }
                         .take(2)
                         .ifEmpty { listOf("") }
                 } else {
                     listOf("")
                 }
 
-                for (quality in qualitiesList) {
-                    try {
-                        val canPlayUrl = "$BASE_URL/library/episode/source/can_play"
-                        val canPlayBody = mapOf(
-                            "episodeId" to episodeId,
-                            "hostId" to hostId,
-                            "is_download" to false,
-                            "event_name" to "play_episode_unlocked"
-                        )
-                        val canPlayJson = apiCall(canPlayUrl, method = "POST", body = canPlayBody)
-                        val sessionId = canPlayJson.get("sessionId")?.asText() ?: ""
-
-                        val directLinkUrl = "$BASE_URL/library/episode/source/direct_link"
-                        val directLinkBody = HashMap<String, Any?>().apply {
-                            put("id", hostId)
-                            put("with_internal_player", "1")
-                            put("sessionId", sessionId)
-                            if (quality.isNotBlank()) put("quality", quality)
-                        }
-                        val directLinkJson = apiCall(directLinkUrl, method = "POST", body = directLinkBody)
-
-                        directLinkJson.get("tracks")?.forEach { track ->
-                            val trackUrl = track.get("file")?.asText() ?: track.get("url")?.asText()
-                            val trackLang = track.get("label")?.asText() ?: track.get("language")?.asText() ?: "Arabic"
-                            if (!trackUrl.isNullOrEmpty()) {
-                                subtitleCallback(SubtitleFile(trackLang, trackUrl))
-                            }
-                        }
-
-                        val videoUrl = directLinkJson.get("videoUrl")?.asText()
-                        if (!videoUrl.isNullOrEmpty()) {
-                            val isHls = videoUrl.contains(".m3u8")
-                            val customHeaders = mutableMapOf(
-                                "User-Agent" to "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
-                            )
-                            directLinkJson.get("http_headers")?.fields()?.forEach { (k, v) ->
-                                val value = v.asText()
-                                if (value.isNotBlank()) customHeaders[k] = value
-                            }
-
-                            val qualityLabel = if (quality.isNotBlank()) " - $quality" else ""
-                            callback.invoke(
-                                newExtractorLink(
-                                    source = name,
-                                    name = "$serverName [$subTitle]$qualityLabel",
-                                    url = videoUrl,
-                                    type = if (isHls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
-                                ) {
-                                    this.quality = extractQuality(quality, videoUrl)
-                                    this.headers = customHeaders
-                                }
-                            )
-                            foundAny = true
-                        } else if (directLinkJson.get("ticket_response")?.asBoolean() == true) {
-                            val fileId = directLinkJson.get("fileId")?.asText() ?: ""
-                            val ticket = directLinkJson.get("ticket")?.asText() ?: ""
-                            val waitTimeSeconds = directLinkJson.get("wait_time")?.asLong() ?: 5L
-
-                            if (fileId.isNotEmpty() && ticket.isNotEmpty()) {
-                                delay((waitTimeSeconds * 1000L) + 500L)
-
-                                val tapeApiUrl = "https://api.streamtape.com/file/dl?file=$fileId&ticket=$ticket"
-                                val tapeHeaders = mapOf("User-Agent" to CLIENT_UA, "Accept" to "application/json")
-                                var tapeRes = mapper.readTree(app.get(tapeApiUrl, headers = tapeHeaders).text)
-
-                                if (tapeRes.get("status")?.asInt() != 200) {
-                                    delay(2000L)
-                                    tapeRes = mapper.readTree(app.get(tapeApiUrl, headers = tapeHeaders).text)
-                                }
-
-                                val tapeDirectUrl = tapeRes.get("result")?.get("url")?.asText()
-                                if (!tapeDirectUrl.isNullOrEmpty()) {
-                                    val qualityLabel = if (quality.isNotBlank()) " - $quality" else ""
-                                    callback.invoke(
-                                        newExtractorLink(
-                                            source = name,
-                                            name = "$serverName [$subTitle]$qualityLabel",
-                                            url = tapeDirectUrl,
-                                            type = ExtractorLinkType.VIDEO
-                                        ) {
-                                            this.quality = extractQuality(quality, tapeDirectUrl)
-                                            this.headers = mapOf(
-                                                "User-Agent" to "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
-                                                "Accept" to "*/*"
-                                            )
-                                        }
-                                    )
-                                    foundAny = true
-                                }
-                            }
-                        }
-                    } catch (_: Exception) {}
+                qualitiesList.map { quality ->
+                    Triple(hostId, Triple(serverName, subTitle, quality), Unit)
                 }
             }
-            return@withContext foundAny
+
+            supervisorScope {
+                jobs.map { (hostId, meta, _) ->
+                    val (serverName, subTitle, quality) = meta
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            withTimeoutOrNull(22_000L) {
+                                try {
+                                    val canPlayUrl = "$BASE_URL/library/episode/source/can_play"
+                                    val canPlayBody = mapOf(
+                                        "episodeId" to episodeId,
+                                        "hostId" to hostId,
+                                        "is_download" to false,
+                                        "event_name" to "play_episode_unlocked"
+                                    )
+                                    val canPlayJson = apiCall(canPlayUrl, method = "POST", body = canPlayBody)
+                                    val sessionId = canPlayJson.get("sessionId")?.asText() ?: ""
+
+                                    val directLinkUrl = "$BASE_URL/library/episode/source/direct_link"
+                                    val directLinkBody = HashMap<String, Any?>().apply {
+                                        put("id", hostId)
+                                        put("with_internal_player", "1")
+                                        put("sessionId", sessionId)
+                                        if (quality.isNotBlank()) put("quality", quality)
+                                    }
+                                    val directLinkJson = apiCall(directLinkUrl, method = "POST", body = directLinkBody)
+
+                                    directLinkJson.get("tracks")?.forEach { track ->
+                                        val trackUrl = track.get("file")?.asText() ?: track.get("url")?.asText()
+                                        val trackLang = track.get("label")?.asText() ?: track.get("language")?.asText() ?: "Arabic"
+                                        if (!trackUrl.isNullOrEmpty()) {
+                                            subtitleCallback(SubtitleFile(trackLang, trackUrl))
+                                        }
+                                    }
+
+                                    val videoUrl = directLinkJson.get("videoUrl")?.asText()
+                                    if (!videoUrl.isNullOrEmpty()) {
+                                        val isHls = videoUrl.contains(".m3u8")
+                                        val customHeaders = mutableMapOf(
+                                            "User-Agent" to "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+                                        )
+                                        directLinkJson.get("http_headers")?.fields()?.forEach { (k, v) ->
+                                            val value = v.asText()
+                                            if (value.isNotBlank()) customHeaders[k] = value
+                                        }
+
+                                        val qualityLabel = if (quality.isNotBlank()) " - $quality" else ""
+                                        callback.invoke(
+                                            newExtractorLink(
+                                                source = name,
+                                                name = "$serverName [$subTitle]$qualityLabel",
+                                                url = videoUrl,
+                                                type = if (isHls) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
+                                            ) {
+                                                this.quality = extractQuality(quality, videoUrl)
+                                                this.headers = customHeaders
+                                            }
+                                        )
+                                        foundAny.set(true)
+                                    } else if (directLinkJson.get("ticket_response")?.asBoolean() == true) {
+                                        val fileId = directLinkJson.get("fileId")?.asText() ?: ""
+                                        val ticket = directLinkJson.get("ticket")?.asText() ?: ""
+                                        val waitTimeSeconds = directLinkJson.get("wait_time")?.asLong() ?: 5L
+
+                                        if (fileId.isNotEmpty() && ticket.isNotEmpty()) {
+                                            delay((waitTimeSeconds * 1000L) + 500L)
+
+                                            val tapeApiUrl = "https://api.streamtape.com/file/dl?file=$fileId&ticket=$ticket"
+                                            val tapeHeaders = mapOf("User-Agent" to CLIENT_UA, "Accept" to "application/json")
+                                            var tapeRes = mapper.readTree(app.get(tapeApiUrl, headers = tapeHeaders).text)
+
+                                            if (tapeRes.get("status")?.asInt() != 200) {
+                                                delay(2000L)
+                                                tapeRes = mapper.readTree(app.get(tapeApiUrl, headers = tapeHeaders).text)
+                                            }
+
+                                            val tapeDirectUrl = tapeRes.get("result")?.get("url")?.asText()
+                                            if (!tapeDirectUrl.isNullOrEmpty()) {
+                                                val qualityLabel = if (quality.isNotBlank()) " - $quality" else ""
+                                                callback.invoke(
+                                                    newExtractorLink(
+                                                        source = name,
+                                                        name = "$serverName [$subTitle]$qualityLabel",
+                                                        url = tapeDirectUrl,
+                                                        type = ExtractorLinkType.VIDEO
+                                                    ) {
+                                                        this.quality = extractQuality(quality, tapeDirectUrl)
+                                                        this.headers = mapOf(
+                                                            "User-Agent" to "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+                                                            "Accept" to "*/*"
+                                                        )
+                                                    }
+                                                )
+                                                foundAny.set(true)
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            return@withContext foundAny.get()
         } catch (_: Exception) {
             return@withContext false
         }
     }
 
     private fun extractQuality(resolution: String?, url: String = ""): Int {
-        val cleanRes = ((resolution ?: "") + " " + url).lowercase().trim()
-        return when {
-            cleanRes.contains("2160") || cleanRes.contains("4k") -> Qualities.P2160.value
-            cleanRes.contains("1440") -> Qualities.P1440.value
-            cleanRes.contains("1080") -> Qualities.P1080.value
-            cleanRes.contains("720") -> Qualities.P720.value
-            cleanRes.contains("480") -> Qualities.P480.value
-            cleanRes.contains("360") -> Qualities.P360.value
-            cleanRes.contains("240") -> Qualities.P240.value
-            else -> Qualities.Unknown.value
+        fun matchQuality(text: String): Int? {
+            val lower = text.lowercase()
+            return when {
+                lower.contains("2160") || Regex("""(^|[^a-z0-9])4k([^a-z0-9]|$)""").containsMatchIn(lower) -> Qualities.P2160.value
+                lower.contains("1440") || Regex("""(^|[^a-z0-9])2k([^a-z0-9]|$)""").containsMatchIn(lower) -> Qualities.P1440.value
+                lower.contains("1080") -> Qualities.P1080.value
+                lower.contains("720") -> Qualities.P720.value
+                lower.contains("480") -> Qualities.P480.value
+                lower.contains("360") -> Qualities.P360.value
+                lower.contains("240") -> Qualities.P240.value
+                else -> null
+            }
         }
+        // Prefer actual resolution hint in the returned video URL over the server's advertised label.
+        return matchQuality(url) ?: matchQuality(resolution ?: "") ?: Qualities.Unknown.value
     }
 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URI
 
 @Serializable
@@ -411,7 +412,7 @@ class Anime4up : MainAPI() {
             ?: Regex("""episodeId\s*=\s*(\d+)""").find(doc.html())?.groupValues?.get(1)
 
         val seenLinks = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-        val semaphore = Semaphore(8)
+        val semaphore = Semaphore(12)
         suspend fun processSingleLink(
             targetUrl: String,
             serverName: String?,
@@ -420,48 +421,50 @@ class Anime4up : MainAPI() {
         ) {
             if (targetUrl.isBlank() || !seenLinks.add(targetUrl)) return
 
-            val effectiveReferer = customReferer ?: finalUrl
+            withTimeoutOrNull(12_000L) {
+                val effectiveReferer = customReferer ?: finalUrl
 
-            val qCallback: (ExtractorLink) -> Unit = { link ->
-                if (quality > 0 && link.quality <= 0) link.quality = quality
-                if (customReferer != null && (link.referer.isNullOrBlank() || link.referer == finalUrl)) {
-                    link.referer = customReferer
+                val qCallback: (ExtractorLink) -> Unit = { link ->
+                    if (quality > 0 && link.quality <= 0) link.quality = quality
+                    if (customReferer != null && (link.referer.isNullOrBlank() || link.referer == finalUrl)) {
+                        link.referer = customReferer
+                    }
+                    callback(link)
                 }
-                callback(link)
-            }
 
-            if (megaRegex.containsMatchIn(targetUrl)) {
+                if (megaRegex.containsMatchIn(targetUrl)) {
+                    try {
+                        ArabicMegaNzExtractor().getUrl(targetUrl, effectiveReferer, subtitleCallback, qCallback)
+                    } catch (e: Exception) {
+                        log("MEGA", "Failed on $targetUrl: $e")
+                    }
+                    return@withTimeoutOrNull
+                }
+
+                var linkEmitted = false
+                val interceptedCallback: (ExtractorLink) -> Unit = { link ->
+                    linkEmitted = true
+                    qCallback(link)
+                }
+
                 try {
-                    ArabicMegaNzExtractor().getUrl(targetUrl, effectiveReferer, subtitleCallback, qCallback)
+                    UniversalExtractor.extract(targetUrl, effectiveReferer, subtitleCallback, interceptedCallback, serverName)
                 } catch (e: Exception) {
-                    log("MEGA", "Failed on $targetUrl: $e")
+                    log("UNIVERSAL", "Failed on $targetUrl: $e")
                 }
-                return
-            }
 
-            var linkEmitted = false
-            val interceptedCallback: (ExtractorLink) -> Unit = { link ->
-                linkEmitted = true
-                qCallback(link)
-            }
+                if (!linkEmitted) {
+                    try {
+                        val loaded = loadExtractor(targetUrl, effectiveReferer, subtitleCallback, interceptedCallback)
+                        if (loaded) linkEmitted = true
+                    } catch (e: Exception) {}
+                }
 
-            try {
-                UniversalExtractor.extract(targetUrl, effectiveReferer, subtitleCallback, interceptedCallback, serverName)
-            } catch (e: Exception) {
-                log("UNIVERSAL", "Failed on $targetUrl: $e")
-            }
-
-            if (!linkEmitted) {
-                try {
-                    val loaded = loadExtractor(targetUrl, effectiveReferer, subtitleCallback, interceptedCallback)
-                    if (loaded) linkEmitted = true
-                } catch (e: Exception) {}
-            }
-
-            if (!linkEmitted) {
-                try {
-                    processVnxPlayer(targetUrl, effectiveReferer, subtitleCallback, callback)
-                } catch (e: Exception) {}
+                if (!linkEmitted) {
+                    try {
+                        processVnxPlayer(targetUrl, effectiveReferer, subtitleCallback, callback)
+                    } catch (e: Exception) {}
+                }
             }
         }
 
@@ -469,52 +472,58 @@ class Anime4up : MainAPI() {
             val watchTasks = doc.select("ul#episode-servers li[data-watch]").map { li ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
-                        try {
-                            val rawWatch = li.attr("data-watch").trim()
-                            val serverName = li.selectFirst(".watch-server-name")?.text()?.trim()
-                            var serverUrl: String? = null
+                        withTimeoutOrNull(18_000L) {
+                            try {
+                                val rawWatch = li.attr("data-watch").trim()
+                                val serverName = li.selectFirst(".watch-server-name")?.text()?.trim()
+                                var serverUrl: String? = null
 
-                            if (rawWatch.startsWith("http://") || rawWatch.startsWith("https://")) {
-                                serverUrl = rawWatch
-                            } else if (rawWatch.isNotEmpty() && episodeId != null) {
-                                val apiHeaders = mapOf(
-                                    "Origin" to origin,
-                                    "Referer" to finalUrl,
-                                    "Accept" to "application/json",
-                                    "Content-Type" to "application/x-www-form-urlencoded;charset=UTF-8",
-                                    "X-Requested-With" to "XMLHttpRequest",
-                                    "User-Agent" to userAgent
-                                )
-
-                                val apiRes = app.post(
-                                    endpoint,
-                                    headers = apiHeaders,
-                                    data = mapOf(
-                                        "ep" to episodeId,
-                                        "kind" to "watch",
-                                        "id" to rawWatch
+                                if (rawWatch.startsWith("http://") || rawWatch.startsWith("https://")) {
+                                    serverUrl = rawWatch
+                                } else if (rawWatch.isNotEmpty() && episodeId != null) {
+                                    val apiHeaders = mapOf(
+                                        "Origin" to origin,
+                                        "Referer" to finalUrl,
+                                        "Accept" to "application/json",
+                                        "Content-Type" to "application/x-www-form-urlencoded;charset=UTF-8",
+                                        "X-Requested-With" to "XMLHttpRequest",
+                                        "User-Agent" to userAgent
                                     )
-                                ).parsedSafe<WatchMediaResponse>()
 
-                                serverUrl = apiRes?.play
-                            }
-
-                            if (!serverUrl.isNullOrBlank()) {
-                                if (serverUrl.contains("share4max") || serverUrl.contains("megamax")) {
-                                    processMegabox(serverUrl, finalUrl).forEach { m ->
-                                        processSingleLink(
-                                            targetUrl = m.url,
-                                            serverName = m.driver ?: serverName,
-                                            quality = m.quality,
-                                            customReferer = serverUrl // <-- استخدام رابط megamax كـ Referer
+                                    val apiRes = app.post(
+                                        endpoint,
+                                        headers = apiHeaders,
+                                        data = mapOf(
+                                            "ep" to episodeId,
+                                            "kind" to "watch",
+                                            "id" to rawWatch
                                         )
-                                    }
-                                } else {
-                                    processSingleLink(serverUrl, serverName)
+                                    ).parsedSafe<WatchMediaResponse>()
+
+                                    serverUrl = apiRes?.play
                                 }
+
+                                if (!serverUrl.isNullOrBlank()) {
+                                    if (serverUrl.contains("share4max") || serverUrl.contains("megamax")) {
+                                        supervisorScope {
+                                            processMegabox(serverUrl, finalUrl).map { m ->
+                                                async {
+                                                    processSingleLink(
+                                                        targetUrl = m.url,
+                                                        serverName = m.driver ?: serverName,
+                                                        quality = m.quality,
+                                                        customReferer = serverUrl
+                                                    )
+                                                }
+                                            }.awaitAll()
+                                        }
+                                    } else {
+                                        processSingleLink(serverUrl, serverName)
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
                         }
                     }
                 }
@@ -523,14 +532,16 @@ class Anime4up : MainAPI() {
             val downloadTasks = doc.select("div.download-list table.table tbody tr").map { tr ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
-                        try {
-                            val downloadLink = tr.selectFirst("td.td-link a")?.attr("href")
-                            val serverName = tr.selectFirst("td.td-server .server-name")?.text()?.trim()
+                        withTimeoutOrNull(15_000L) {
+                            try {
+                                val downloadLink = tr.selectFirst("td.td-link a")?.attr("href")
+                                val serverName = tr.selectFirst("td.td-server .server-name")?.text()?.trim()
 
-                            if (!downloadLink.isNullOrBlank() && downloadLink.startsWith("http")) {
-                                processSingleLink(downloadLink, serverName)
-                            }
-                        } catch (e: Exception) {}
+                                if (!downloadLink.isNullOrBlank() && downloadLink.startsWith("http")) {
+                                    processSingleLink(downloadLink, serverName)
+                                }
+                            } catch (e: Exception) {}
+                        }
                     }
                 }
             }

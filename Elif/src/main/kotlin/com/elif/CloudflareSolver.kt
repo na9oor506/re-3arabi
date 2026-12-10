@@ -69,6 +69,7 @@ object CloudflareSolver {
                     if (!isSolved) {
                         isSolved = true
                         cookieManager.flush()
+                        Log.d(TAG, "solver finished: html=${html?.length ?: -1} chars, clearance=${cookieManager.getCookie(url)?.contains("cf_clearance") == true}")
                         try {
                             pollingHandler.removeCallbacksAndMessages(null)
                             rootView.removeView(webView)
@@ -89,7 +90,13 @@ object CloudflareSolver {
                         continuation.resume(Jsoup.parse(cleanHtml))
                     }
                 }
-                pollingHandler.postDelayed({ finishSuccess(null) }, 60000)
+                pollingHandler.postDelayed({
+                    webView.evaluateJavascript("(document.title||'')+'|'+location.href") { r ->
+                        Log.e(TAG, "Solver timeout (25s): title|url=$r clearance=${cookieManager.getCookie(url)?.contains("cf_clearance") == true}")
+                        finishSuccess(null)
+                    }
+                    pollingHandler.postDelayed({ finishSuccess(null) }, 2000)
+                }, 25000)
 
                 fun simulateRealTouch(view: WebView, cssX: Float, cssY: Float) {
                     val density = activity.resources.displayMetrics.density
@@ -160,19 +167,36 @@ object CloudflareSolver {
                     pollingHandler.post(runnable)
                 }
 
+                fun clearance(): String? = (cookieManager.getCookie(url) ?: "").split(";").map { it.trim() }
+                    .firstOrNull { it.startsWith("cf_clearance=") }
+                val initialClearance = clearance()
+
                 var lastUrl: String? = null
+                var lastLogged: String? = null
                 var stableSince = 0L
                 var fetched = false
 
                 fun waitUntilReady() {
                     if (isSolved) return
+                    val nowClearance = clearance()
+                    if (nowClearance != null && nowClearance != initialClearance && !fetched) {
+                        fetched = true
+                        Log.d(TAG, "new cf_clearance cookie found")
+                        webView.evaluateJavascript("document.documentElement.outerHTML") { html -> finishSuccess(html) }
+                        return
+                    }
                     val js = """
                         (function(){
                             try{
                                 var html = document.documentElement.innerHTML || "";
-                                var stillCloudflare = html.toLowerCase().includes("cloudflare") || html.toLowerCase().includes("just a moment");
-                                return location.href + "|" + document.readyState + "|" + stillCloudflare;
-                            }catch(e){ return location.href + "|loading|true"; }
+                                var low = html.toLowerCase();
+                                var title = (document.title || "").toLowerCase();
+                                var stillCloudflare = low.includes("just a moment") || low.includes("checking your browser") || low.includes("cf-browser-verification")
+                                    || low.includes("cf-turnstile") || low.includes("cf-chl") || title.includes("just a moment") || title.includes("attention required")
+                                    || title.includes("access denied") || title.includes("verify");
+                                var hasSite = low.includes("pm-ul-browse-videos") || low.includes("id=\"pm-grid\"") || low.includes("bibplayer") || low.includes("pm-video-thumb");
+                                return location.href + "|" + document.readyState + "|" + stillCloudflare + "|" + hasSite + "|" + (document.title || "").replace(/\|/g, "/");
+                            }catch(e){ return location.href + "|loading|true|false|"; }
                         })();
                     """.trimIndent()
 
@@ -183,19 +207,24 @@ object CloudflareSolver {
                         }
 
                         val parts = res.replace("\"", "").split("|")
-                        if (parts.size < 3) {
+                        if (parts.size < 5) {
                             pollingHandler.postDelayed({ waitUntilReady() }, 1000)
                             return@evaluateJavascript
                         }
 
-                        val (currentUrl, ready, stillCloudflare) = parts
+                        val (currentUrl, ready, stillCloudflare, hasSite, title) = parts
+                        val stateKey = "$currentUrl|$ready|$stillCloudflare|$hasSite|$title"
+                        if (stateKey != lastLogged) {
+                            lastLogged = stateKey
+                            Log.d(TAG, "state url=$currentUrl ready=$ready blocked=$stillCloudflare site=$hasSite title=$title")
+                        }
                         val now = SystemClock.uptimeMillis()
                         if (currentUrl != lastUrl) {
                             lastUrl = currentUrl
                             stableSince = now
                         }
                         val stableTime = now - stableSince
-                        if (stillCloudflare == "false" && ready == "complete" && stableTime > 1500 && !fetched) {
+                        if (stillCloudflare == "false" && hasSite == "true" && ready == "complete" && stableTime > 1500 && !fetched) {
                             fetched = true
                             pollingHandler.postDelayed({
                                 webView.evaluateJavascript("document.documentElement.outerHTML") { html ->
