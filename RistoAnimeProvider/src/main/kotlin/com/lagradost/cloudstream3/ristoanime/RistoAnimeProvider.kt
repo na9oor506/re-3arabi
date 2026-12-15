@@ -110,7 +110,12 @@ class RistoAnimeProvider : MainAPI() {
         val doc = app.get(url, headers = headers()).document
         politeDelay()
 
-        return doc.select(".MovieItem, article").mapNotNull { it.toSearchResponse() }.distinctBy { it.url }
+        // The page also carries ~50 site-wide "latest episodes" widgets; only the
+        // results block (#MainFiltar) belongs to the query.
+        val resultsBlock = doc.selectFirst("main #MainFiltar, main .BlocksHolder")
+        val items = resultsBlock?.select(".MovieItem")
+            ?: doc.select("main .MovieItem, main article")
+        return items.mapNotNull { it.toSearchResponse() }.distinctBy { it.url }
     }
 
     override suspend fun load(url: String): LoadResponse? {
@@ -253,65 +258,21 @@ class RistoAnimeProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val postUrl = data.replaceDomain().removeSuffix("/watch").removeSuffix("/download")
+        val postUrl = data.replaceDomain().trimEnd('/').removeSuffix("/watch").removeSuffix("/download")
         val embedUrls = java.util.Collections.synchronizedSet(linkedSetOf<String>())
 
-        supervisorScope {
-            val watchPageJob = async(Dispatchers.IO) {
-                try {
-                    val watchDoc = app.get("$postUrl/watch", headers = headers()).document
-                    watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
-                        val embedUrl = li.attr("data-watch").trim()
-                        if (embedUrl.startsWith("http")) embedUrls.add(embedUrl)
-                    }
-                    watchDoc.select("iframe[src]").forEach { iframe ->
-                        var src = iframe.attr("src").trim()
-                        if (src.startsWith("//")) src = "https:$src"
-                        if (src.startsWith("http")) embedUrls.add(src)
-                    }
-                } catch (_: Exception) {}
+        try {
+            val watchDoc = app.get("$postUrl/watch", headers = headers()).document
+            watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
+                val embedUrl = li.attr("data-watch").trim()
+                if (embedUrl.startsWith("http")) embedUrls.add(embedUrl)
             }
-
-            val ajaxWatchJob = async(Dispatchers.IO) {
-                try {
-                    val postDoc = app.get(postUrl, headers = headers()).document
-                    val pageHtml = postDoc.html()
-                    val postId = Regex("""'id'\s*,\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
-                        ?: Regex("""id:\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
-                        ?: Regex("""post_id:\s*'(\d+)'""").find(pageHtml)?.groupValues?.get(1)
-                        ?: Regex(""""id","(\d+)"""").find(pageHtml)?.groupValues?.get(1)
-                        ?: Regex("""AjaxtURL\+'Rate\.php'.*?id=(\d+)""").find(pageHtml)?.groupValues?.get(1)
-                        ?: Regex("""'id=\d+&id=(\d+)'""").find(pageHtml)?.groupValues?.get(1)
-
-                    val ajaxUrl = Regex("""var AjaxtURL\s*=\s*"(.*?)"""").find(pageHtml)?.groupValues?.get(1)?.replaceDomain()
-                        ?: "$mainUrl/wp-content/themes/TopAnime/Ajaxt/"
-
-                    if (postId != null) {
-                        val watchResponse = app.post(
-                            "${ajaxUrl}Single/Watch.php",
-                            data = mapOf("id" to postId),
-                            headers = headers() + mapOf(
-                                "X-Requested-With" to "XMLHttpRequest",
-                                "Referer" to postUrl
-                            )
-                        ).text
-                        val watchDoc = Jsoup.parse(watchResponse)
-                        watchDoc.select("ul#watch li[data-watch], [data-watch]").forEach { li ->
-                            val embedUrl = li.attr("data-watch").trim()
-                            if (embedUrl.startsWith("http")) embedUrls.add(embedUrl)
-                        }
-                        watchDoc.select(".ServersList.Download ul li a[href]").forEach { a ->
-                            val link = fixUrlNull(a.attr("href")) ?: return@forEach
-                            if (link.startsWith("http") && !link.contains(mainUrl)) {
-                                embedUrls.add(link)
-                            }
-                        }
-                    }
-                } catch (_: Exception) {}
+            watchDoc.select("iframe[src]").forEach { iframe ->
+                var src = iframe.attr("src").trim()
+                if (src.startsWith("//")) src = "https:$src"
+                if (src.startsWith("http")) embedUrls.add(src)
             }
-
-            listOf(watchPageJob, ajaxWatchJob).awaitAll()
-        }
+        } catch (_: Exception) {}
 
         if (embedUrls.isEmpty()) return false
 
