@@ -109,9 +109,6 @@ class RistoAnimeProvider : MainAPI() {
         val url = "$mainUrl/?s=${query.trim().replace(" ", "+")}"
         val doc = app.get(url, headers = headers()).document
         politeDelay()
-
-        // The page also carries ~50 site-wide "latest episodes" widgets; only the
-        // results block (#MainFiltar) belongs to the query.
         val resultsBlock = doc.selectFirst("main #MainFiltar, main .BlocksHolder")
         val items = resultsBlock?.select(".MovieItem")
             ?: doc.select("main .MovieItem, main article")
