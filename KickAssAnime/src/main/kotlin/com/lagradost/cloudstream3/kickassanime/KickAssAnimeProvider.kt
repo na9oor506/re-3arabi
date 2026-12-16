@@ -268,6 +268,11 @@ class KickAssAnimeProvider : MainAPI() {
         var emittedAny = false
 
         for (server in servers) {
+            val disallowedServerHost = disallowedHostOf(server.src)
+            if (disallowedServerHost != null) {
+                Log.d(TAG, "skip server=${server.name} reason=disallowed_host host=$disallowedServerHost")
+                continue
+            }
             val playerRes = app.get(server.src, headers = mapOf("Referer" to "$mainUrl/"))
             val playerChallenge = detectChallengeMarker(
                 playerRes.code,
@@ -306,6 +311,11 @@ class KickAssAnimeProvider : MainAPI() {
                 Log.d(TAG, "skip server=${server.name} reason=manifestUrl_null type=$manifestType preview=$manifestPreview")
                 continue
             }
+            val disallowedManifestHost = disallowedHostOf(manifestUrl)
+            if (disallowedManifestHost != null) {
+                Log.d(TAG, "skip server=${server.name} reason=disallowed_manifest_host host=$disallowedManifestHost")
+                continue
+            }
             val prevServer = emittedUrls.putIfAbsent(manifestUrl, server.name)
             if (prevServer != null) {
                 Log.d(TAG, "skip server=${server.name} reason=duplicate_manifestUrl prev=$prevServer")
@@ -320,6 +330,11 @@ class KickAssAnimeProvider : MainAPI() {
                 val langCode = (sub["language"] as? String)?.trim()?.lowercase().orEmpty()
                 val langName = (sub["name"] as? String)?.trim().orEmpty()
                 val subSrc = (sub["src"] as? String)?.let(::normalizeHttpsUrl) ?: continue
+                val disallowedSubHost = disallowedHostOf(subSrc)
+                if (disallowedSubHost != null) {
+                    Log.d(TAG, "skip subtitle server=${server.name} reason=disallowed_sub_host host=$disallowedSubHost")
+                    continue
+                }
                 val isArabic = langCode in ARABIC_LANGS || langName.lowercase() in ARABIC_LANGS
                 val isEngOrAra = isArabic ||
                     langCode in KEEP_SUBTITLE_LANGS ||
@@ -477,6 +492,13 @@ class KickAssAnimeProvider : MainAPI() {
 
     private fun JSONObject.safeString(key: String): String =
         if (isNull(key)) "" else optString(key).trim()
+
+    private fun disallowedHostOf(url: String): String? {
+        val host = runCatching { URI(url).host?.trim()?.lowercase() }.getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: return "invalid_host"
+        val allowed = host == "kaa.lt" || host == "krussdomi.com" || host.endsWith(".krussdomi.com")
+        return if (allowed) null else host
+    }
 
     private fun extractOrigin(url: String): String? = runCatching {
         val uri = URI(url)
