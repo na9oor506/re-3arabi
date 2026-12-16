@@ -298,9 +298,12 @@ class KickAssAnimeProvider : MainAPI() {
                 Log.d(TAG, "skip server=${server.name} reason=astro_json_parse_failed")
                 continue
             }
-            val manifestUrl = (root["manifest"] as? String)?.let(::normalizeHttpsUrl)
+            val rawManifest = root["manifest"]
+            val manifestUrl = (rawManifest as? String)?.let(::normalizeHttpsUrl)
             if (manifestUrl == null) {
-                Log.d(TAG, "skip server=${server.name} reason=manifestUrl_null")
+                val manifestType = rawManifest?.let { it::class.simpleName } ?: "null"
+                val manifestPreview = rawManifest?.toString()?.take(40) ?: "null"
+                Log.d(TAG, "skip server=${server.name} reason=manifestUrl_null type=$manifestType preview=$manifestPreview")
                 continue
             }
             val prevServer = emittedUrls.putIfAbsent(manifestUrl, server.name)
@@ -348,7 +351,7 @@ class KickAssAnimeProvider : MainAPI() {
                 append(server.name)
                 append(") • ")
                 append(if (hasArabic) "ترجمة عربية" else "بدون ترجمة عربية")
-                if (isDubbed) append(" • مدبلج")
+                if (isDubbed) append(" • دبلجة إنجليزية")
             }
             Log.d(TAG, "emit server=${server.name} hasArabic=$hasArabic isDubbed=$isDubbed quality=$quality")
 
