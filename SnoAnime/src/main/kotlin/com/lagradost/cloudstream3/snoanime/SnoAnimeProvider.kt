@@ -132,8 +132,8 @@ class SnoAnimeProvider : MainAPI() {
                 else -> Qualities.Unknown.value
             }
             val link = newExtractorLink(
-                source = "$name (${source.quality})",
-                name = "$name (${source.quality})",
+                source = "$name (${source.quality}) • ${SnoAnimeLogic.BURNED_IN_ARABIC_TAG}",
+                name = "$name (${source.quality}) • ${SnoAnimeLogic.BURNED_IN_ARABIC_TAG}",
                 url = source.url,
                 type = ExtractorLinkType.VIDEO,
             ) {
