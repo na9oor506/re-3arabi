@@ -53,6 +53,8 @@ internal object SnoAnimeLogic {
     }
 
     fun isChallengePage(body: String): Boolean {
+        val trimmed = body.trimStart()
+        if (trimmed.startsWith("[") || trimmed.startsWith("{")) return false
         return body.contains("Just a moment", ignoreCase = true) ||
             body.contains("_cf_chl_opt", ignoreCase = true) ||
             body.contains("cf-chl-", ignoreCase = true)
@@ -88,7 +90,6 @@ internal object SnoAnimeLogic {
             Regex("""\bseason\s+(\d{1,2})\b"""),
             Regex("""\bs(\d{1,2})\b"""),
             Regex("""\b(\d{1,2})(?:st|nd|rd|th)\s+season\b"""),
-            Regex("""\bpart\s+(\d{1,2})\b"""),
         )
         for (p in patterns) {
             p.find(norm)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
@@ -156,14 +157,14 @@ internal object SnoAnimeLogic {
     }
 
     private fun hasExplicitSeasonMarker(normText: String): Boolean {
-        return Regex("""\b(?:season\s+\d+|s\d+|\d+(?:st|nd|rd|th)\s+season|part\s+\d+)\b""").containsMatchIn(normText) ||
+        return Regex("""\b(?:season\s+\d+|s\d+|\d+(?:st|nd|rd|th)\s+season)\b""").containsMatchIn(normText) ||
             normText.contains("الموسم ") ||
             normText.contains("الجزء ")
     }
 
     private fun stripSeasonTokens(tokens: List<String>): List<String> {
         val ignored = setOf(
-            "season", "part", "st", "nd", "rd", "th",
+            "season", "st", "nd", "rd", "th",
             "الموسم", "الجزء", "الاول", "الثاني", "الثالث", "الرابع", "الخامس",
         )
         return tokens.filterNot { tok ->

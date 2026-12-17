@@ -106,4 +106,19 @@ class SnoAnimeProviderTest {
         assertNull(SnoAnimeLogic.parseDetailJson("{}"))
         assertTrue(SnoAnimeLogic.parseEpisodeSourcesJson("""{"sources":[]}""").isEmpty())
     }
+
+    @Test
+    fun extractsSeasonNumbersWithoutTreatingEnglishPartAsSeason() {
+        assertEquals(1, SnoAnimeLogic.extractSeasonNumber("Attack on Titan The Final Season Part 2"))
+        assertEquals(2, SnoAnimeLogic.extractSeasonNumber("Black Clover 2nd Season"))
+        assertEquals(2, SnoAnimeLogic.extractSeasonNumber("Jujutsu Kaisen Season 2"))
+        assertEquals(1, SnoAnimeLogic.extractSeasonNumber("Kaguya-sama: Ultra Romantic"))
+    }
+
+    @Test
+    fun doesNotFlagValidJsonContainingJustAMomentTitleAsChallenge() {
+        val jsonList = """[{"id":"1","title":"Just a moment"}]"""
+        assertFalse(SnoAnimeLogic.isChallengePage(jsonList))
+        assertTrue(SnoAnimeLogic.isChallengePage("<html><title>Just a moment...</title></html>"))
+    }
 }

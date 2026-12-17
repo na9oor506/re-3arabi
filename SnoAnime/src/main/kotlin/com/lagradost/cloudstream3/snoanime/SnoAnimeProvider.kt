@@ -99,7 +99,6 @@ class SnoAnimeProvider : MainAPI() {
 
         return newAnimeLoadResponse(detail.title, detailPageUrl, tvType) {
             this.posterUrl = posterUrl
-            this.year = detail.year
             this.plot = detail.desc
             this.tags = detail.genres
             addEpisodes(DubStatus.Subbed, episodes)
@@ -133,8 +132,8 @@ class SnoAnimeProvider : MainAPI() {
                 else -> Qualities.Unknown.value
             }
             val link = newExtractorLink(
-                source = "$name (${source.quality}) • ${SnoAnimeLogic.BURNED_IN_ARABIC_TAG}",
-                name = "$name (${source.quality}) • ${SnoAnimeLogic.BURNED_IN_ARABIC_TAG}",
+                source = "$name (${source.quality})",
+                name = "$name (${source.quality})",
                 url = source.url,
                 type = ExtractorLinkType.VIDEO,
             ) {
@@ -174,7 +173,12 @@ class SnoAnimeProvider : MainAPI() {
                 url,
                 headers = mapOf("User-Agent" to DEFAULT_USER_AGENT),
                 timeout = 25,
+                allowRedirects = false,
             )
+            if (response.url.isNotBlank() && !SnoAnimeLogic.isAllowedHost(response.url)) {
+                Log.w(TAG, "redirect_blocked_host")
+                return null
+            }
             val code = response.code
             if (code == 401 || code == 403 || code == 503) {
                 Log.w(TAG, "blocked_status=$code")
@@ -198,9 +202,10 @@ class SnoAnimeProvider : MainAPI() {
 
     private fun SnoAnimeEntry.toSearchResponse(): SearchResponse {
         val itemUrl = "$mainUrl/anime/$id"
-        return newAnimeSearchResponse(title, itemUrl, mapTvType(type)) {
+        val tvType = mapTvType(type)
+        return newAnimeSearchResponse(title, itemUrl, tvType) {
             this.posterUrl = resolveAllowedCoverUrl(cover)
-            this.year = this@toSearchResponse.year
+            this.year = if (tvType == TvType.AnimeMovie) this@toSearchResponse.year else null
         }
     }
 
